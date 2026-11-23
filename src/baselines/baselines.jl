@@ -7,7 +7,7 @@ include("trivial.jl")
 _flag(x) = x isa Bool ? x : x != 0
 
 baseline_input_name(model::AbstractString) = model[1] == 'e' ? "etf" : model[1] == 'r' ? "rtf" : error("unknown baseline $model")
-baseline_name(cfg::Dict) = "$(cfg["model"])$(cfg["model"][1] == 'e' && _flag(get(cfg, "standardize", false)) ? "_z" : "")_$(cfg["level"])"
+baseline_name(cfg::Dict) = "$(cfg["model"])$(cfg["model"][1] == 'e' && _flag(get(cfg, "standardize", false)) ? "_z" : "")$(haskey(cfg, "param_budget") ? "_pm" : "")_$(cfg["level"])"
 
 # train / val / test inputs: rank features, or expression z-scored per gene with the stored pretrain-train mean/sd (as ETF A) and clipped to +-clip (0 = no clip)
 function baseline_inputs(d::LincsData, idx, sp, model::AbstractString, cfg::Dict)
@@ -30,6 +30,7 @@ end
 function baseline(cfg::Dict; data::Union{Nothing,LincsData} = nothing)
     set_math!(cfg)
     model_name = cfg["model"]; level = cfg["level"]
+    level == "lvl3" && return baseline_lvl3(cfg; data)   # regression on the lvl3 index (train/regress.jl)
     model_name in ("elda", "rlda") && return lda_baseline(cfg; data)
     model_name in ("elog", "rlog", "emlp", "rmlp") || error("model must be elog, rlog, emlp, rmlp, elda or rlda, got $model_name")
     is_log = endswith(model_name, "log")
@@ -49,8 +50,10 @@ function baseline(cfg::Dict; data::Union{Nothing,LincsData} = nothing)
     if is_log
         model = logistic_model(G, C); arch = "linear $G => $C"
     else
-        sizes = mlp_sizes(G, C, cfg["n_layers"], get(cfg, "mlp_hidden_dim", 0); shape=get(cfg, "mlp_shape", "const"))
-        model = mlp_model(sizes, drop); arch = "MLP $(join(sizes, "-"))"
+        # param_budget: constant width set so the MLP matches a parameter count (e.g. the transformer's)
+        h = haskey(cfg, "param_budget") ? mlp_width(G, C, cfg["n_layers"], cfg["param_budget"]) : get(cfg, "mlp_hidden_dim", 0)
+        sizes = mlp_sizes(G, C, cfg["n_layers"], h; shape=get(cfg, "mlp_shape", "const"))
+        model = mlp_model(sizes, drop); arch = "MLP $(join(sizes, "-")) ($(length(Flux.destructure(model)[1])) params)"
     end
     model = to_device(model)
     opt = Flux.setup(Optimisers.AdamW(lr, (0.9, 0.999), wd), model)

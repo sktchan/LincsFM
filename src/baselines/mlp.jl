@@ -7,6 +7,12 @@ function mlp_sizes(G::Integer, C::Integer, n_layers::Integer, h::Integer; shape:
     return [G; hidden; C]
 end
 
+# constant width h whose MLP G -> h (x n_layers) -> C has about `budget` parameters: (L-1)h^2 + (G+C+L)h + C = budget
+function mlp_width(G::Integer, C::Integer, n_layers::Integer, budget::Real)
+    a, b, c = n_layers - 1, G + C + n_layers, C - budget
+    return round(Int, a == 0 ? -c / b : (-b + sqrt(b^2 - 4a * c)) / (2a))
+end
+
 # Dense(relu) + Dropout per hidden layer, linear output, no input dropout
 function mlp_model(sizes::Vector{Int}, drop::Real)
     layers = Any[]

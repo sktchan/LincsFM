@@ -1,0 +1,3 @@
+# lvl3 Ridge: [reference profile, target one-hot, plate one-hot], penalty on the reference only, alpha by validation per-gene r
+model = "ridge"
+level = "lvl3"

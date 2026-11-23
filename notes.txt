@@ -620,3 +620,121 @@
         -- THP1: drug rr: 0.223, drug ceiling: 0.676; 110 test drugs per target
     -- let's do NPC! one shared model across all 16 targets.
     -- need to decide on baseline being lin reg or ridge reg tho
+
+-----------------------------------------------------------------------------------------------------------
+
+### nov 20 2026 ###
+
+-- overview:
+    -- pre-training DONE
+    -- fine-tuning 
+        -- baselines DONE finals
+        -- no-pt tfs DONE finals
+        -- w-pt tfs DONE finals
+
+-- running:
+    -- fine-tuning
+        -- learning curves:
+            -- DONE all
+        -- baselines:
+            -- DONE finals for lvl2; emlp ~ rmlp > elog ~ rlog
+        -- no-pt tf
+            -- DONE finals; ETF > RTF by ~0.05
+        -- w-pt tf:
+            -- DONE finals; ETF > RTF
+        -- DONE lvl1 all
+    -- DONE top k accuracies
+        -- top1 -> top10: +10%
+        -- RUNNING non-model references for mlm pre-training
+    -- RUNNING mlps w/ same # parameters as tfs
+        -- need for logreg too? prolly not i think
+
+-- next:
+    -- plate held out lvl2 runs needed maybe ... (try on baselines first to see if different)
+    -- analyses
+
+-- notes:
+    -- after tahoe is setup:
+        -- clean all of the results and logs 
+        -- simplify code
+    -- is mlp sweep ok?
+        -- should it have been kept same layers and same width?
+        -- rn, lvl2 both have 16384 width
+        -- is this too many parameters?
+    -- also RUNNING a quick check on whether regular data2vec worked on lincs
+
+-- later:
+    -- label efficiency curves
+    -- ablations
+        -- one arm scaled up architecture
+    -- once tahoe is setup, can clean the results/ in transformers/ etc.
+
+-- on hold:
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- edge extensions for pre-train sweeps
+    -- non model reference for pre-training tasks accuracies (to see if pre-training acc learning something)
+
+-- lvl3:
+    -- input: reference NPC treated profile + targete ID + plate ID
+    -- output: target treated profile
+    -- split: drug held out
+    -- issues:
+        -- pre-training leakage
+        -- drug groups split at random; lea clusters compounds by structure
+        -- reference replicates?
+
+-----------------------------------------------------------------------------------------------------------
+
+### nov 23 2026 ###
+
+-- overview:
+    -- pre-training DONE
+    -- fine-tuning 
+        -- baselines DONE 
+        -- no-pt tfs DONE 
+        -- w-pt tfs DONE
+
+-- running:
+    -- DONE top k accuracies
+        -- top1 -> top10: +10%
+        -- RUNNING non-model references for mlm pre-training
+    -- RUNNING mlps w/ same # parameters as tfs
+        -- need for logreg too? prolly not i think
+
+-- next:
+    -- plate held out lvl2 runs needed maybe ... (try on baselines first to see if different)
+    -- analyses
+
+-- notes:
+    -- after tahoe is setup:
+        -- clean all of the results and logs 
+        -- simplify code
+    -- is mlp sweep ok?
+        -- should it have been kept same layers and same width?
+        -- rn, lvl2 both have 16384 width
+        -- is this too many parameters?
+    -- also RUNNING a quick check on whether regular data2vec worked on lincs
+
+-- later:
+    -- label efficiency curves
+    -- ablations
+        -- one arm scaled up architecture
+    -- once tahoe is setup, can clean the results/ in transformers/ etc.
+
+-- on hold:
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- edge extensions for pre-train sweeps
+    -- non model reference for pre-training tasks accuracies (to see if pre-training acc learning something)
+
+-- lvl3:
+    -- input: reference NPC treated profile + targete ID + plate ID
+    -- output: target treated profile
+    -- split: drug held out
+    -- issues:
+        -- pre-training leakage
+        -- drug groups split at random; lea clusters compounds by structure
+        -- reference replicates?

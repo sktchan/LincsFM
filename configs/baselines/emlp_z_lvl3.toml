@@ -1,0 +1,11 @@
+# lvl3 relu MLP: z-scored reference expression (clip +-10) + target / plate embeddings -> target profile; untuned starting point
+model = "emlp"
+level = "lvl3"
+standardize = true
+clip = 10
+id_dim = 64
+lr = 1e-4
+drop_prob = 0.1
+n_layers = 3
+mlp_hidden_dim = 2048
+max_steps = 20000

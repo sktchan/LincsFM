@@ -3,7 +3,8 @@
 const DEFAULTS = Dict{String,Any}(
     "embed_dim" => 128, "hidden_dim" => 128, "n_heads" => 2, "n_layers" => 2, "norm" => "pre_final", "etf_scale" => "raw",
     "batch_size" => 100, "seed" => 1, "wandb_project" => "", "wandb_group" => "", "results_dir" => joinpath(PKG_DIR, "results"),
-    "data_path" => joinpath(PKG_DIR, "data", "lincs.jld2"))
+    "data_path" => joinpath(PKG_DIR, "data", "lincs.jld2"),
+    "lvl3_path" => joinpath(PKG_DIR, "data", "lvl3_NPC_10uM.h5"), "split" => 1)   # lvl3: index file, drug split (1-5 = seeds 42-46)
 
 # toml file merged over its base = "<file>" (path relative to the file), if set
 function read_toml(path::AbstractString)
@@ -79,4 +80,4 @@ git_hash() = (try readchomp(pipeline(`git -C $PKG_DIR rev-parse --short HEAD`; s
 batches(f, X, bs) = (f(X[:, s:min(s + bs - 1, size(X, 2))]) for s in 1:bs:size(X, 2))
 
 # TF32 matmuls (as the Nov 2026 fastobj runs); cfg tf32 = false keeps full Float32
-set_math!(cfg::Dict) = (CUDA.functional() && get(cfg, "tf32", true) ? CUDA.math_mode!(CUDA.FAST_MATH; precision=:TensorFloat32) : CUDA.math_mode!(CUDA.DEFAULT_MATH); nothing)
+set_math!(cfg::Dict) = (CUDA.functional() && (get(cfg, "tf32", true) ? CUDA.math_mode!(CUDA.FAST_MATH; precision=:TensorFloat32) : CUDA.math_mode!(CUDA.DEFAULT_MATH)); nothing)

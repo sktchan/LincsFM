@@ -1,0 +1,8 @@
+# constant-width relu MLP on rank features with the RTF transformer's parameter count (506,946 at lvl2); width set from n_layers
+model = "rmlp"
+level = "lvl2"
+param_budget = 506946
+lr = 1e-4
+drop_prob = 0.1
+n_layers = 2
+max_steps = 300000

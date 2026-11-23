@@ -1,0 +1,38 @@
+# param-matched mlp baseline random search over lr, dropout and depth (width set by param_budget); filled in by scripts/sweep.jl; no early stopping
+program: scripts/baseline.jl
+project: ${PROJECT}
+name: ${NAME}
+method: random
+metric:
+  name: best_val_acc
+  goal: maximize
+parameters:
+  wandb_project:
+    value: ${PROJECT}
+  level:
+    value: ${LEVEL}
+  save_model:
+    value: false
+  max_steps:
+    value: ${MAX_STEPS}
+  eval_every:
+    value: ${EVAL_EVERY}
+  lr:
+    distribution: log_uniform_values
+    min: 0.000001
+    max: 0.01
+  drop_prob:
+    distribution: uniform
+    min: 0.01
+    max: 0.3
+  n_layers:
+    values: [1, 2, 3, 4, 5, 6, 7, 8]
+${FIXED}
+run_cap: 20
+command:
+  - ${env}
+  - julia
+  - --threads=1,0
+  - ${program}
+  - ${CONFIG}
+  - ${args_no_hyphens}

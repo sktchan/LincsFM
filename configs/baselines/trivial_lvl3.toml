@@ -1,0 +1,3 @@
+# lvl3 trivial baseline: target + plate means of the training wells (no drug information)
+trivial = true
+level = "lvl3"

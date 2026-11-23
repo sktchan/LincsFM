@@ -1,6 +1,7 @@
 # end-to-end finetuning on lvl1 (cell line) or lvl2 (drug); mode scratch (T0), random (T1) or pretrained (T2)
 
 function finetune(cfg::Dict; data::Union{Nothing,LincsData} = nothing)
+    cfg["level"] == "lvl3" && return finetune_lvl3(cfg; data)   # regression on the lvl3 index (train/regress.jl)
     set_math!(cfg)
     seed = cfg["seed"]; bs = cfg["batch_size"]; total = cfg["max_steps"]; lr = Float64(cfg["lr"])
     mode = cfg["mode"]; input = parse_input(cfg["input"]); level = cfg["level"]

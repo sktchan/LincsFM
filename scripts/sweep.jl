@@ -29,7 +29,7 @@ vals = Dict("NAME" => name, "CONFIG" => config, "PROJECT" => project, "LEVEL" =>
             "MAX_STEPS" => level == "lvl1" ? "10000" : "40000", "EVAL_EVERY" => level == "lvl1" ? "1000" : "500",
             "LR_GRID" => @sprintf("[%.3g, %.3g, %.3g]", lr / 3, lr, lr * 3),
             "FIXED" => join(["  $k:\n    value: \"$v\"\n" for (k, v) in sort(collect(fixed))]))
-template = stage == "bl" && occursin("log", arm) ? "bl_log" : stage
+template = stage == "bl" && occursin("log", arm) ? "bl_log" : stage == "bl" && occursin("_pm", arm) ? "bl_pm" : stage
 yaml = replace(read(joinpath(LincsFM.PKG_DIR, "configs", "sweeps", "$template.yaml"), String), ("\${$k}" => v for (k, v) in vals)...)
 out = joinpath(LincsFM.PKG_DIR, "logs", "sweeps", "$name.yaml")
 mkpath(dirname(out)); write(out, yaml)

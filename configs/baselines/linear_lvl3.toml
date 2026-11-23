@@ -1,0 +1,3 @@
+# lvl3 linear regression: same features as ridge, no penalty (minimum-norm least squares)
+model = "linear"
+level = "lvl3"

@@ -2,4 +2,8 @@
 using Pkg; Pkg.activate(joinpath(dirname(@__DIR__), "env", Sys.ARCH == :aarch64 ? "aarch64" : "x86_64"); io=devnull)
 using LincsFM
 cfg = LincsFM.cli_config(ARGS)
-get(cfg, "trivial", false) ? trivial_baselines(cfg["level"]; results_dir=cfg["results_dir"]) : baseline(cfg)
+if get(cfg, "trivial", false)
+    cfg["level"] == "lvl3" ? baseline(merge(cfg, Dict{String,Any}("model" => "ids"))) : trivial_baselines(cfg["level"]; results_dir=cfg["results_dir"])
+else
+    baseline(cfg)
+end
