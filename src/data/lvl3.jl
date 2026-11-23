@@ -16,8 +16,9 @@ end
 
 default_lvl3_path(ref::AbstractString = "NPC") = joinpath(PKG_DIR, "data", "lvl3_$(ref)_10uM.h5")
 
-# task from the LINCS data (expression by sample id) and the index written by lvl3_testing/lincs/scripts/export_lvl3_index.py
-function lvl3_task(d::LincsData, path::AbstractString = default_lvl3_path())
+# task from the LINCS data (expression by sample id) and the index written by lvl3_testing/lincs/scripts/export_lvl3_index.py;
+# split_key "split" = structure-clustered drug splits (default), "split_random" = the earlier random splits (Python cross-check)
+function lvl3_task(d::LincsData, path::AbstractString = default_lvl3_path(); split_key::AbstractString = "split")
     f = jldopen(path, "r"); g(k) = f[k]
     g("gene_id") == d.genes.id || error("lvl3 index gene order differs from the LINCS data")
     pos = Dict(s => i for (i, s) in enumerate(d.meta.sample_id))
@@ -30,7 +31,7 @@ function lvl3_task(d::LincsData, path::AbstractString = default_lvl3_path())
           mse = g("py_mse"), ceiling_drug = g("py_ceiling_drug"), alpha = g("py_alpha")) : (models = String[],)
     t = Lvl3Task(splitext(basename(path))[1], g("gene_symbol"), g("gene_id"), g("drugs"), R, g("targets"), g("plates"),
                  d.X[:, col.(ws)], well_cond, Int.(g("well_plate")), Int.(g("well_rna")), ws,
-                 Int.(g("cond_drug")), Int.(g("cond_target")), ptr, g("seeds"), g("split"), py)
+                 Int.(g("cond_drug")), Int.(g("cond_target")), ptr, g("seeds"), g(split_key), py)
     close(f)
     return t
 end

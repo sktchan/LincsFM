@@ -736,5 +736,10 @@
     -- split: drug held out
     -- issues:
         -- pre-training leakage
+            -- can deal w/ an ablation later; caveat for now
         -- drug groups split at random; lea clusters compounds by structure
-        -- reference replicates?
+            -- updated to cluster by structure
+        -- reference replicates
+            -- lea's paper finds that averaging replciates is the best
+            -- can do an ablation later on using one fixed replicate per drug (more realistic)
+    -- RUNNING ridge again; 
