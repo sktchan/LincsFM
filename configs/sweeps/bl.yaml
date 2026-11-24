@@ -4,7 +4,7 @@ project: ${PROJECT}
 name: ${NAME}
 method: random
 metric:
-  name: best_val_acc
+  name: ${METRIC}
   goal: maximize
 parameters:
   wandb_project:

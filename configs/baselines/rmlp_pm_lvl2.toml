@@ -1,8 +1,8 @@
-# constant-width relu MLP on rank features with the RTF transformer's parameter count (506,946 at lvl2); width set from n_layers
+# constant-width relu MLP on rank features with the RTF transformer's parameter count (506,946 at lvl2), sweep dtuohwbf best (1 x 389)
 model = "rmlp"
 level = "lvl2"
 param_budget = 506946
-lr = 1e-4
-drop_prob = 0.1
-n_layers = 2
+lr = 2.0e-4
+drop_prob = 0.26
+n_layers = 1
 max_steps = 300000

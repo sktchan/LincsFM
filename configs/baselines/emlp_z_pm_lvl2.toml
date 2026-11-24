@@ -1,10 +1,10 @@
-# constant-width relu MLP on z-scored expression with the ETF transformer's parameter count (382,018 at lvl2); width set from n_layers
+# constant-width relu MLP on z-scored expression with the ETF transformer's parameter count (382,018 at lvl2), sweep 5jptudnd best (1 x 293)
 model = "emlp"
 level = "lvl2"
 standardize = true
 clip = 10
 param_budget = 382018
-lr = 1e-4
-drop_prob = 0.1
-n_layers = 2
+lr = 8.6e-4
+drop_prob = 0.018
+n_layers = 1
 max_steps = 300000

@@ -17,7 +17,7 @@ ftarm = join(ftparts[1:min(2, length(ftparts))], '_')
 config = stage == "pt" ? "configs/pretrain/$arm.toml" :
          stage == "ft" ? "configs/finetune/$ftarm.toml" :
          stage == "bl" ? "configs/baselines/$arm.toml" : error("sweep name must start with pt_, ft_ or bl_")
-stage == "pt" || level in ("lvl1", "lvl2") || error("sweep name must end in _lvl1 or _lvl2")
+stage == "pt" || level in ("lvl1", "lvl2", "lvl3") || error("sweep name must end in _lvl1, _lvl2 or _lvl3")
 stage == "bl" && !occursin("mlp", arm) && !occursin("log", arm) && error("bl sweeps are for the mlp and logistic baselines")
 isfile(joinpath(LincsFM.PKG_DIR, config)) || error("no config $config")
 
@@ -26,7 +26,9 @@ stage == "ft" && !startswith(ftarm, "scratch_") && get!(fixed, "ckpt", "@$(objec
 
 lr = LincsFM.read_toml(joinpath(LincsFM.PKG_DIR, config))["lr"]
 vals = Dict("NAME" => name, "CONFIG" => config, "PROJECT" => project, "LEVEL" => level,
-            "MAX_STEPS" => level == "lvl1" ? "10000" : "40000", "EVAL_EVERY" => level == "lvl1" ? "1000" : "500",
+            "MAX_STEPS" => level == "lvl1" ? "10000" : level == "lvl3" ? "20000" : "40000",
+            "EVAL_EVERY" => level in ("lvl1", "lvl3") ? "1000" : "500",
+            "METRIC" => level == "lvl3" ? "best_val_score" : "best_val_acc",   # lvl3: validation per-gene Pearson (train/regress.jl)
             "LR_GRID" => @sprintf("[%.3g, %.3g, %.3g]", lr / 3, lr, lr * 3),
             "FIXED" => join(["  $k:\n    value: \"$v\"\n" for (k, v) in sort(collect(fixed))]))
 template = stage == "bl" && occursin("log", arm) ? "bl_log" : stage == "bl" && occursin("_pm", arm) ? "bl_pm" : stage

@@ -1,9 +1,10 @@
-# lvl3 relu MLP: reference rank features + target / plate embeddings -> target profile; untuned starting point
+# lvl3 relu MLP: reference rank features + target / plate embeddings -> target profile; NPC sweep gezcsxqk best; final length 60k
 model = "rmlp"
 level = "lvl3"
 id_dim = 64
-lr = 1e-4
-drop_prob = 0.1
-n_layers = 3
-mlp_hidden_dim = 2048
-max_steps = 20000
+lr = 1.34e-5
+drop_prob = 0.171
+n_layers = 6
+mlp_hidden_dim = 8192
+max_steps = 60000
+eval_every = 1000
