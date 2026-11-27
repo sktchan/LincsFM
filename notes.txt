@@ -921,3 +921,57 @@
 
     -- next:
         -- w-pt tfs
+
+-----------------------------------------------------------------------------------------------------------
+
+### nov 27 2026 ###
+
+-- overview:
+    -- pre-training DONE
+    -- fine-tuning 
+        -- baselines DONE 
+        -- no-pt tfs DONE 
+        -- w-pt tfs DONE
+    -- RUNNING lvl3
+
+-- running:
+    -- lvl3:
+        -- DONE baselines (linear, ridge, mlps)
+            -- mlps are set to 80k for finals (since peaked at e:26k and r: 65k)
+        -- DONE learning curve test!
+            -- incr. step or lr do not make a difference; still running to 200k steps tho
+        -- also DONE a check on transformer output head width; maybe this is the bottleneck?
+            -- DONE sweep head hidden_dim in transformer sweep; maybe this is good + gives it fair comparison against the MLP
+                -- although does this mean i shoulda had lvl2 also have width sweepable... O_O
+            -- so the learning was fine w the narrower head but learning was capped; since the MLPs search width its more fair if tfs do as well
+            -- for lvl2 there is inconsistency but not worth to redo lvl2
+                -- and technically we alr account for size when doing param matched MLPs
+            -- TESTING lvl2 just in case!
+        -- RUNNING no-pt tf sweeps; ETA tn ish
+            -- sweeps are set to 20k; since thi sis where they peakish
+        -- TBD w-pt tfs
+            -- will be 80k finals!
+
+-- next:
+    -- plate held out lvl2 runs needed maybe ... (try on baselines first to see if different)
+    -- label efficiency curves
+    -- analyses
+
+-- notes:
+    -- after tahoe is setup:
+        -- clean all of the results and logs 
+        -- simplify code
+    -- also RUNNING a quick check on whether regular data2vec worked on lincs
+
+-- later:
+    -- ablations
+        -- one arm scaled up architecture
+    -- once tahoe is setup, can clean the results/ in transformers/ etc.
+
+-- on hold:
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- edge extensions for pre-train sweeps
+    -- non model reference for pre-training tasks accuracies (to see if pre-training acc learning something)
+    -- NPC split half repro ceiling for lvl3

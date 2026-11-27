@@ -33,7 +33,7 @@ function finetune(cfg::Dict; data::Union{Nothing,LincsData} = nothing)
         init_encoder!(enc, Symbol(cfg["init"]); seed, x_mean=Float64(mean(Xtr)), x_sd=Float64(std(Xtr)))
     end
     ytr, yva, yte = y[sp.train], y[sp.val], y[sp.test]
-    model = Classifier(enc, C; hidden_dim=cfg["hidden_dim"], drop_prob=drop)
+    model = Classifier(enc, C; hidden_dim=get(cfg, "head_dim", cfg["hidden_dim"]), drop_prob=drop)
     model = to_device(model)
     hsd = get(cfg, "head_init", false) ? head_init!(model, batches(dev, Xtr[:, 1:min(5000, size(Xtr, 2))], bs)) : NaN
 

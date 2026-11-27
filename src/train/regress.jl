@@ -125,7 +125,7 @@ function finetune_lvl3(cfg::Dict; data::Union{Nothing,LincsData} = nothing)
     if mode == "scratch" && get(cfg, "init", "default") != "default"
         init_encoder!(enc, Symbol(cfg["init"]); seed, x_mean=Float64(mean(Xin)), x_sd=Float64(std(Xin)))
     end
-    model = to_device(Regressor(enc, length(t.targets), length(t.plates); hidden_dim=cfg["hidden_dim"], drop_prob=drop))
+    model = to_device(Regressor(enc, length(t.targets), length(t.plates); hidden_dim=get(cfg, "head_dim", cfg["hidden_dim"]), drop_prob=drop))
     opt = Flux.setup(Optimisers.AdamW(lr, (0.9, 0.999), Float64(get(cfg, "weight_decay", 0.0))), model)
     lr_scale!(x) = Optimisers.adjust!(opt, lr * x)
     name = get(cfg, "run_name", obj_name == "none" ? "$(mode)_$(cfg["input"])_lvl3" : "$(mode)_$(obj_name)_$(cfg["input"])_lvl3")
