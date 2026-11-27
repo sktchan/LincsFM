@@ -809,3 +809,115 @@
             -- although leave target only ceiling as is but can compute NPC ceiling for ocmmparison later
         -- seen targets, small data size
             -- probably not an issue (addressed by tahoe things technically)
+
+-----------------------------------------------------------------------------------------------------------
+
+### nov 25 2026 ###
+
+-- overview:
+    -- pre-training DONE
+    -- fine-tuning 
+        -- baselines DONE 
+        -- no-pt tfs DONE 
+        -- w-pt tfs DONE
+
+-- running:
+    -- DONE mlps w/ same # parameters as tfs, sweeps DONE
+        -- need for logreg too? prolly not i think
+        -- looks to be around the same anyways
+        -- matched mlp is equivalent to the ETF and beats RTF
+
+-- next:
+    -- plate held out lvl2 runs needed maybe ... (try on baselines first to see if different)
+    -- label efficiency curves
+    -- analyses
+
+-- notes:
+    -- after tahoe is setup:
+        -- clean all of the results and logs 
+        -- simplify code
+    -- also RUNNING a quick check on whether regular data2vec worked on lincs
+
+-- later:
+    -- ablations
+        -- one arm scaled up architecture
+    -- once tahoe is setup, can clean the results/ in transformers/ etc.
+
+-- on hold:
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- edge extensions for pre-train sweeps
+    -- non model reference for pre-training tasks accuracies (to see if pre-training acc learning something)
+    -- NPC split half repro ceiling for lvl3
+
+-- lvl3:
+    -- DONE no-pt tf sweeps
+        -- tfs did pretty terrible; even worse than ridge
+        -- likely due to the plate handicap and/or being undertrained
+        -- could be fixed by adding a linear layere from target and plate embeddings to gene outputs
+            -- lets tf produce a plate specific offset for each gne
+            -- DONE: this is a fair fix but dosn't really improve tf past ridge or MLP
+        -- thus this isn't a plate issue; it might be the output head
+        -- each target gene is predicted from its own token after 2 attn layers whereas baselines map all 978 reference genes to each target gene directly
+        -- vs lvl1/lvl2 mean pool all tokens and feed a dense head
+        -- so we could test current results (per-gene or per-gene w/ plate path) vs. pooling
+            -- RUNNING
+    -- next:
+        -- w-pt tfs
+
+-----------------------------------------------------------------------------------------------------------
+
+### nov 26 2026 ###
+
+-- overview:
+    -- pre-training DONE
+    -- fine-tuning 
+        -- baselines DONE 
+        -- no-pt tfs DONE 
+        -- w-pt tfs DONE
+
+-- running:
+    -- DONE mlps w/ same # parameters as tfs, sweeps DONE
+        -- need for logreg too? prolly not i think
+        -- looks to be around the same anyways
+        -- matched mlp is equivalent to the ETF and beats RTF
+
+-- next:
+    -- plate held out lvl2 runs needed maybe ... (try on baselines first to see if different)
+    -- label efficiency curves
+    -- analyses
+
+-- notes:
+    -- after tahoe is setup:
+        -- clean all of the results and logs 
+        -- simplify code
+    -- also RUNNING a quick check on whether regular data2vec worked on lincs
+
+-- later:
+    -- ablations
+        -- one arm scaled up architecture
+    -- once tahoe is setup, can clean the results/ in transformers/ etc.
+
+-- on hold:
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- edge extensions for pre-train sweeps
+    -- non model reference for pre-training tasks accuracies (to see if pre-training acc learning something)
+    -- NPC split half repro ceiling for lvl3
+
+-- lvl3:
+    -- DONE no-pt tf sweeps
+        -- test current results (per-gene or per-gene w/ plate path) vs. pooling
+            -- DONE; pooled head did worse than per-gene head
+            -- potential fix: predict the residual over training plate means (well - mean of training wells on plate)
+                -- although this goes againts what seb said abt not subtracting in training, only in scoring
+            -- might just be an optimization problem; diff lr for target/plate emb and head than for the encoder?
+            -- or maybe try warmup + cosine decay?
+        -- acc rn lvl2 did 2x longer sweep than lvl3 and a short sweep favours a high lr
+        -- cuz technically we never did learning curve test!
+        -- RUNNING rn; ETA tn/tmo?
+
+    -- next:
+        -- w-pt tfs
