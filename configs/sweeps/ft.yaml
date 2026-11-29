@@ -1,4 +1,4 @@
-# finetune random search over lr and drop_prob (lvl3: also head_dim); filled in by scripts/sweep.jl; no early stopping (every trial runs max_steps)
+# finetune random search over lr and drop_prob (lvl3: head_dim fixed at 1024, or searched with head_dim=search); filled in by scripts/sweep.jl; no early stopping (every trial runs max_steps)
 program: scripts/finetune.jl
 project: ${PROJECT}
 name: ${NAME}

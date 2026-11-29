@@ -23,6 +23,8 @@ isfile(joinpath(LincsFM.PKG_DIR, config)) || error("no config $config")
 
 # pretrained / random finetunes default to the checkpoint of the named objective (erecon if none) and the same input
 stage == "ft" && !startswith(ftarm, "scratch_") && get!(fixed, "ckpt", "@$(objective)_" * split(ftarm, '_')[end])
+# lvl3 transformer heads are 1024 wide (no narrower than the 978-gene output) unless given
+stage == "ft" && level == "lvl3" && get!(fixed, "head_dim", "1024")
 
 lr = LincsFM.read_toml(joinpath(LincsFM.PKG_DIR, config))["lr"]
 vals = Dict("NAME" => name, "CONFIG" => config, "PROJECT" => project, "LEVEL" => level,
@@ -30,8 +32,8 @@ vals = Dict("NAME" => name, "CONFIG" => config, "PROJECT" => project, "LEVEL" =>
             "EVAL_EVERY" => level in ("lvl1", "lvl3") ? "1000" : "500",
             "METRIC" => level == "lvl3" ? "best_val_score" : "best_val_acc",   # lvl3: validation per-gene Pearson (train/regress.jl)
             "LR_GRID" => @sprintf("[%.3g, %.3g, %.3g]", lr / 3, lr, lr * 3),
-            # lvl3 transformers also search the head width (head_dim; the MLP sweeps search width too)
-            "HEAD" => stage == "ft" && level == "lvl3" ? "  head_dim:\n    values: [128, 256, 512, 1024, 2048, 4096]\n" : "",
+            # head_dim=search: lvl3 head-width search (as run in n4siylw8 / 7r8co6g0; default is a fixed 1024)
+            "HEAD" => get(fixed, "head_dim", "") == "search" ? (delete!(fixed, "head_dim"); "  head_dim:\n    values: [128, 256, 512, 1024, 2048, 4096]\n") : "",
             "FIXED" => join(["  $k:\n    value: \"$v\"\n" for (k, v) in sort(collect(fixed))]))
 template = stage == "bl" && occursin("log", arm) ? "bl_log" : stage == "bl" && occursin("_pm", arm) ? "bl_pm" : stage
 yaml = replace(read(joinpath(LincsFM.PKG_DIR, "configs", "sweeps", "$template.yaml"), String), ("\${$k}" => v for (k, v) in vals)...)
