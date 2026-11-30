@@ -36,15 +36,21 @@ function run_probe(cfg::Dict; data::Union{Nothing,LincsData} = nothing)
     d = isnothing(data) ? load_data(cfg["data_path"]) : data
     G = n_genes(d)
 
-    # lvl2 split exactly as finetune; cell line = lvl1 label of the same samples
-    idx, y, names = labels(d, "lvl2")
+    # split exactly as finetune: level lvl2 (default) = drug split, cell line = lvl1 label of the same samples;
+    # level lvl1 = cell-line split and its full test set (drug columns NaN)
+    level = string(get(cfg, "level", "lvl2")); level in ("lvl1", "lvl2") || error("probe level must be lvl1 or lvl2, got $level")
+    idx, y, names = labels(d, level)
     sp = finetune_split(d, idx)
-    @printf("lvl2 split: train %d val %d test %d (%d drugs)\n", length(sp.train), length(sp.val), length(sp.test), length(names))
+    @printf("%s split: train %d val %d test %d (%d classes)\n", level, length(sp.train), length(sp.val), length(sp.test), length(names))
     str = sort(randperm(MersenneTwister(1), length(sp.train))[1:min(ntr, length(sp.train))])
     sva = sort(randperm(MersenneTwister(2), length(sp.val))[1:min(nva, length(sp.val))])
     pos = vcat(sp.train[str], sp.val[sva], sp.test); cols = idx[pos]
-    ydr = y[pos]; Kd = length(names)
-    cls = d.meta.cell_iname[cols]; CL = sort(unique(cls)); cid = Dict(c => i for (i, c) in enumerate(CL)); ycl = [cid[c] for c in cls]; Kc = length(CL)
+    ydr = level == "lvl2" ? y[pos] : Int[]; Kd = level == "lvl2" ? length(names) : 0
+    if level == "lvl2"
+        cls = d.meta.cell_iname[cols]; CL = sort(unique(cls)); cid = Dict(c => i for (i, c) in enumerate(CL)); ycl = [cid[c] for c in cls]; Kc = length(CL)
+    else
+        CL = names; ycl = y[pos]; Kc = length(names)
+    end
     n1, n2, n3 = length(str), length(sva), length(sp.test)
     TR, VA, TE = 1:n1, n1+1:n1+n2, n1+n2+1:n1+n2+n3
     @printf("probe sizes: train %d val %d test %d | drugs %d cell lines %d\n", n1, n2, n3, Kd, Kc)
@@ -88,18 +94,20 @@ function run_probe(cfg::Dict; data::Union{Nothing,LincsData} = nothing)
         return shrink_lda(R[:, TR], ydr[TR], R[:, VA], ydr[VA], R[:, TE], ydr[TE], Kd)
     end
     NA = (NaN, NaN, NaN, Int[])
+    drd(F) = level == "lvl2" ? rd(F, ydr, Kd) : NA          # drug readouts only on the drug split
+    clcd(F) = level == "lvl2" ? clc(F) : NA
     hL = pools[end]
     r = if is_input
-        Dict("drug_h2" => rd(hL, ydr, Kd), "drug_clc_h2" => clc(hL), "drug_meanstd" => NA, "cell_h2" => rd(hL, ycl, Kc),
-             "drug_all" => rd(F, ydr, Kd), "drug_clc_all" => clc(F), "cell_all" => rd(F, ycl, Kc), "drug_h0" => NA, "drug_h1" => NA)
+        Dict("drug_h2" => drd(hL), "drug_clc_h2" => clcd(hL), "drug_meanstd" => NA, "cell_h2" => rd(hL, ycl, Kc),
+             "drug_all" => drd(F), "drug_clc_all" => clcd(F), "cell_all" => rd(F, ycl, Kc), "drug_h0" => NA, "drug_h1" => NA)
     else
         ALL = vcat(pools..., sdL)
-        Dict("drug_h2" => rd(hL, ydr, Kd), "drug_clc_h2" => clc(hL), "drug_meanstd" => rd(vcat(hL, sdL), ydr, Kd),
-             "cell_h2" => rd(hL, ycl, Kc), "drug_all" => rd(ALL, ydr, Kd), "drug_clc_all" => clc(ALL), "cell_all" => rd(ALL, ycl, Kc),
-             "drug_h0" => rd(pools[1], ydr, Kd), "drug_h1" => rd(pools[2], ydr, Kd))
+        Dict("drug_h2" => drd(hL), "drug_clc_h2" => clcd(hL), "drug_meanstd" => drd(vcat(hL, sdL)),
+             "cell_h2" => rd(hL, ycl, Kc), "drug_all" => drd(ALL), "drug_clc_all" => clcd(ALL), "cell_all" => rd(ALL, ycl, Kc),
+             "drug_h0" => drd(pools[1]), "drug_h1" => drd(pools[2]))
     end
     t_lda = time() - t1
-    println(name, " | ", join([@sprintf("%s %.3f (val %.3f)", c, r[c][2], r[c][1]) for c in PROBE_COLS], " | "))
+    println(name, " ($level) | ", join([@sprintf("%s %.3f (val %.3f)", c, r[c][2], r[c][1]) for c in PROBE_COLS], " | "))
 
     ks = vcat([:name, :input, :ckpt], Symbol.(PROBE_COLS .* "_test"), [:ntr, :nva, :nte, :val_accs, :gpu, :fwd_s, :lda_s, :total_s, :notes])
     vs = vcat(Any[name, is_input ? "input_" * input : input, ck], Any[r[c][2] for c in PROBE_COLS], Any[n1, n2, n3],
