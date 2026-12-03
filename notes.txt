@@ -1120,3 +1120,141 @@
     -- edge extensions for pre-train sweeps
     -- non model reference for pre-training tasks accuracies (to see if pre-training acc learning something)
     -- NPC split half repro ceiling for lvl3
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 1 2026 ###
+
+-- overview:
+    -- pre-training DONE
+    -- fine-tuning 
+        -- baselines DONE 
+        -- no-pt tfs DONE 
+        -- w-pt tfs DONE
+    -- RUNNING lvl3
+
+-- running:
+    -- lvl3:
+        -- DONE baselines (linear, ridge, mlps)
+        -- DONE learning curve test!
+        -- DONE re-sweep no-pt tfs w/ haed 1024
+        -- DONE no-pt tfs finals
+            -- rank mlp > everything
+        -- RUNNING w-pt tfs
+            -- will be 80k finals!
+
+-- next:
+    -- plate held out lvl2 runs needed maybe ... (try on baselines first to see if different)
+    -- label efficiency curves
+    -- analyses
+    -- re-run lvl2 w/ bigger (1024?) head width
+
+-- notes:
+    -- after tahoe is setup:
+        -- clean all of the results and logs 
+        -- simplify code
+    -- also RUNNING a quick check on whether regular data2vec worked on lincs
+
+-- later:
+    -- ablations
+        -- one arm scaled up architecture??
+        -- PCA hybrid??
+    -- once tahoe is setup, can clean the results/ in transformers/ etc.
+
+-- on hold:
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+    -- edge extensions for pre-train sweeps
+    -- non model reference for pre-training tasks accuracies (to see if pre-training acc learning something)
+    -- NPC split half repro ceiling for lvl3
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 2 2026 ###
+
+-- overview:
+    -- pre-training DONE
+    -- fine-tuning 
+        -- baselines DONE 
+        -- no-pt tfs DONE 
+        -- w-pt tfs DONE
+    -- RUNNING lvl3
+
+-- running:
+    -- lvl3:
+        -- DONE baselines (linear, ridge, mlps)
+        -- DONE learning curve test!
+        -- DONE re-sweep no-pt tfs w/ haed 1024
+        -- DONE no-pt tfs finals
+            -- rank mlp > everything
+        -- RUNNING w-pt tfs sweeps
+            -- will be 40k finals! (80k - 40k)
+            -- rank mlm ~ exp mlm > rest
+
+-- next:
+    -- re-run lvl2 tfs w/ bigger (1024?) head width
+
+-- notes:
+    -- clean all of the results and logs 
+    -- simplify code
+    -- also DONE a quick check on whether regular data2vec worked on lincs
+        -- regular data2vec is close to collapse; thus kept double normalization
+
+-- later:
+    -- plate held out lvl2 runs needed maybe ... (try on baselines first to see if different)
+    -- label efficiency curves...?
+    -- analyses
+
+-- on hold:
+    -- ablations
+        -- one arm scaled up architecture??
+        -- PCA hybrid??
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 3 2026 ###
+
+-- overview:
+    -- pre-training DONE
+    -- fine-tuning 
+        -- baselines DONE 
+        -- no-pt tfs DONE 
+        -- w-pt tfs DONE
+    -- RUNNING lvl3
+
+-- running:
+    -- lvl3:
+        -- DONE baselines (linear, ridge, mlps)
+        -- DONE learning curve test!
+        -- DONE re-sweep no-pt tfs w/ haed 1024
+        -- DONE no-pt tfs finals
+            -- rank mlp > everything
+        -- DONE w-pt tfs sweeps
+            -- all around the same
+        -- RUNNING w-pt finals; ETA tmo
+
+-- next:
+    -- re-run lvl2 tfs w/ bigger (1024?) head width
+
+-- notes:
+    -- clean all of the results and logs 
+    -- simplify code
+    -- also DONE a quick check on whether regular data2vec worked on lincs
+        -- regular data2vec is close to collapse; thus kept double normalization
+
+-- later:
+    -- plate held out lvl2 runs needed maybe ... (try on baselines first to see if different)
+    -- label efficiency curves...?
+    -- analyses
+
+-- on hold:
+    -- ablations
+        -- one arm scaled up architecture??
+        -- PCA hybrid??
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
