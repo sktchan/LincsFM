@@ -1,0 +1,4 @@
+# lvl3 Ridge on rank features of the reference profile (rmlp input) instead of raw expression; target / plate one-hots as ridge_lvl3
+model = "ridge"
+level = "lvl3"
+ref_input = "rank"

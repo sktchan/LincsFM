@@ -1258,3 +1258,105 @@
     -- T1: honestly not sure if we need
     -- LDA probe: much later issue
     -- paired boostrapping
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 4 2026 ###
+
+-- overview:
+    -- pre-training DONE
+    -- fine-tuning 
+        -- baselines DONE 
+        -- no-pt tfs DONE 
+        -- w-pt tfs DONE
+
+-- running:
+    -- lvl3:
+        -- DONE baselines (linear, ridge, mlps)
+        -- DONE learning curve test!
+        -- DONE re-sweep no-pt tfs w/ haed 1024
+        -- DONE no-pt tfs finals
+        -- DONE w-pt tfs sweeps
+        -- DONE w-pt finals
+
+-- next:
+    -- re-run lvl2 tfs w/ bigger (1024?) head width
+
+-- notes:
+    -- clean all of the results and logs 
+    -- simplify code
+    -- why is rmlp better than everything else in lvl3?
+        -- emlp is still standardized per-gene z-scores
+        -- both tie at lvl2, but rmlp > emlp at lvl3
+        -- ruled out:
+            -- model size/tuning
+            -- rank inputs have more info
+            -- exp inputs scale badly for NPC
+            -- diff standardization
+        -- at lvl3 the model sees 1.9k distinct inputs (1 ref profile per drug) in 978 dims
+            -- thus, the geometry of the input space decides generalization
+            -- at lvl2 there are thousands of distinct wells, so the encoding matters less. 
+        -- hypotheses:
+            -- ranks give better similarity between drugs
+                -- literature says maybe, likely no?
+            -- ranks reshape each feature in a way MLPs do well with
+                -- literature says yes indirectly
+            -- ranks limit the influence of a few strong drugs
+                -- literature says yes partly
+            -- the two MLPs use diff settings (layer widths and lrs)
+        -- plan:
+            -- stage 1: CPU analyses post-hoc
+                -- where the gain is (drug effect strength, target, gene, etc.)
+                -- replicate reliability of each encoding
+                -- kernel regression on each encoding
+                -- reference plate effects
+            -- stage 2: MLP runs
+                -- per-gene quantile transform
+                -- same MLP settings
+                -- input noise w/ emlp
+            -- stage 3: if needed
+                -- lower %s of training drugs (seeing if sample in lvl3 is just small)
+        -- DONE stage 1
+            -- large reference plate effects; ranks do not remove them
+            -- reference is a noisy measurement of the drug
+            -- kernel ridge show all diff std inputs carry the same information
+            -- not gene-specific
+            -- gain is mostly target-specific
+            -- reference plate coverage matters most
+            -- thus maybe rank advantage comes from MLP training, not inputs
+                -- and shows up as better transfer to new drugs
+        -- DONE stage 2
+            -- doing per-gene quantile normalization brings emlp up (1.3% of the 1.9% gap)
+            -- thus, its mostly the encoding that makes the difference (but not all)
+        -- ok but realisticaly this is not a huge gap. 
+        -- the real question is, why is ridge so blessed?
+            -- results hint that its a ceiling set by the data, not the models
+            -- is it:
+                -- noise in the reference profile?
+                -- limited by # training drugs?
+                -- noise in test drugs?
+            -- RUNNING:
+                -- scale vs. shape of emlp (10 runs)
+                -- test drugs scored separately by reference wells and plates
+                -- learning curve of 25,50,100% of training drugs
+    -- genes that the MLM objective predicts well are not the genes that benefit downstream
+
+-- later:
+    -- plate held out lvl2 runs needed maybe ... (try on baselines first to see if different)
+    -- label efficiency curves...?
+    -- analyses on ???
+    -- re: lvl3 split:
+        -- do i need a mechanism held-out split? for lvl3?
+        -- 5fold where each compound is tested once?
+
+-- on hold:
+    -- ablations
+        -- one arm scaled up architecture??
+        -- PCA hybrid??
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+        -- take split's test drugs
+        -- draw same # drugs at random w/ replace't
+        -- score both models on same resampled set; record diff
+        -- repeat 2k times; middle 95% of differences is the CI

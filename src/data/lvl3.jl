@@ -14,6 +14,10 @@ struct Lvl3Task
     py::NamedTuple                 # Python reference scores from the export (tests)
 end
 
+# copy of the task with another reference block (genes x drugs), e.g. rank features of the reference profiles
+with_reference(t::Lvl3Task, R::AbstractMatrix) = Lvl3Task(t.name, t.genes, t.gene_ids, t.drugs, Matrix{Float32}(R), t.targets, t.plates, t.Y,
+    t.well_cond, t.well_plate, t.well_rna, t.well_sample, t.cond_drug, t.cond_target, t.cond_ptr, t.seeds, t.split, t.py)
+
 default_lvl3_path(ref::AbstractString = "NPC") = joinpath(PKG_DIR, "data", "lvl3_$(ref)_10uM.h5")
 
 # task from the LINCS data (expression by sample id) and the index written by lvl3_testing/lincs/scripts/export_lvl3_index.py;

@@ -137,16 +137,20 @@ function finetune_lvl3(cfg::Dict; data::Union{Nothing,LincsData} = nothing)
     return save_regression_run(dir, cfg, r, t, s, sp, (name = name, input = cfg["input"], mode = mode, objective = obj_name))
 end
 
-# lvl3 baselines: ids (target + plate means) / ridge / linear (baselines/linear_lvl3.jl) or emlp / rmlp (MLPRegressor)
+# lvl3 baselines: ids (target + plate means) / ridge / linear (baselines/linear_lvl3.jl) or emlp / rmlp (MLPRegressor);
+# ref_input = "rank" gives ridge / linear the rank features of the reference profile (as rmlp) instead of raw expression
 function baseline_lvl3(cfg::Dict; data::Union{Nothing,LincsData} = nothing)
     set_math!(cfg)
     model_name = cfg["model"]
     if model_name in ("ids", "ridge", "linear")
-        _, t, s, _, _ = lvl3_setup(cfg, data)
+        d, t, s, _, _ = lvl3_setup(cfg, data)
+        ref_input = get(cfg, "ref_input", "raw")
+        ref_input in ("raw", "rank") || error("ref_input must be raw or rank, got $ref_input")
+        ref_input == "rank" && (t = with_reference(t, rank_features(gene_ranks(t.R, d.medians), t.R)))
         b = lvl3_linear_baselines(t, s)
         sc = score_lvl3(t, b.test, b.pred[model_name]; base=b.base)
         drug = model_name == "ids" ? NaN : score_summary(sc, "median_r_drug")
-        row = (name = "$(model_name)_lvl3", input = "etf", mode = "baseline", objective = model_name, level = "lvl3", seed = cfg["seed"],
+        row = (name = "$(model_name)$(ref_input == "rank" ? "_rank" : "")_lvl3", input = ref_input == "rank" ? "rtf" : "etf", mode = "baseline", objective = model_name, level = "lvl3", seed = cfg["seed"],
                split = t.seeds[s], task = t.name, steps = 0, final_test = score_summary(sc), best_test = score_summary(sc),
                final_test_drug = drug, best_test_drug = drug, final_mse = score_summary(sc, "mse"), best_step = 0,
                best_val = model_name == "ridge" ? b.val[b.alpha] : NaN,
