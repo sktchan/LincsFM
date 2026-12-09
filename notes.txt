@@ -1360,3 +1360,198 @@
         -- draw same # drugs at random w/ replace't
         -- score both models on same resampled set; record diff
         -- repeat 2k times; middle 95% of differences is the CI
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 5 2026 ###
+
+-- overview:
+    -- pre-training DONE
+    -- fine-tuning 
+        -- baselines DONE 
+        -- no-pt tfs DONE 
+        -- w-pt tfs DONE
+
+-- running:
+    -- lvl3:
+        -- DONE baselines (linear, ridge, mlps)
+        -- DONE learning curve test!
+        -- DONE re-sweep no-pt tfs w/ haed 1024
+        -- DONE no-pt tfs finals
+        -- DONE w-pt tfs sweeps
+        -- DONE w-pt finals
+
+-- next:
+    -- re-run lvl2 tfs w/ bigger (1024?) head width
+
+-- notes:
+    -- clean all of the results and logs 
+    -- simplify code
+    -- lvl3 results analysis:
+        -- DONE:
+            -- scale vs. shape of emlp (10 runs)
+            -- test drugs scored separately by reference wells and plates
+            -- learning curve of 25,50,100% of training drugs
+        -- what limits each model:
+            -- too few training drugs
+            -- noisy reference profile; this is ok because its a part of the design i think
+        -- ridge works best because most of raw sore is the target and plate effects
+        -- then most of rank advantage comes from input scale, not ranking itself (quantile norm makes exp the same as rank)
+        -- running rescore of drug part of accuracy as split half references
+        -- only thing is that the split for this is 70/15/15 which is diff from the other two levels
+            -- and also could do a 5 fold insteead which would test every drug exactly once; tst sets would not overlap
+
+-- later:
+    -- plate held out lvl2 runs needed maybe ... (try on baselines first to see if different)
+    -- label efficiency curves...?
+    -- analyses on ???
+    -- re: lvl3 split:
+        -- do i need a mechanism held-out split? for lvl3?
+        -- 5fold where each compound is tested once?
+
+-- on hold:
+    -- ablations
+        -- one arm scaled up architecture??
+        -- PCA hybrid??
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+        -- take split's test drugs
+        -- draw same # drugs at random w/ replace't
+        -- score both models on same resampled set; record diff
+        -- repeat 2k times; middle 95% of differences is the CI
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 7 2026 ###
+
+-- overview:
+    -- pre-training DONE
+    -- fine-tuning 
+        -- baselines DONE 
+        -- no-pt tfs DONE 
+        -- w-pt tfs DONE
+
+-- running:
+    -- lvl3:
+        -- DONE baselines (linear, ridge, mlps)
+        -- DONE learning curve test!
+        -- DONE re-sweep no-pt tfs w/ haed 1024
+        -- DONE no-pt tfs finals
+        -- DONE w-pt tfs sweeps
+        -- DONE w-pt finals
+    -- RUNNING scaled input emlp 
+
+-- next:
+    -- re-run lvl2 tfs w/ bigger (1024?) head width
+    -- need size matched mlp for lvl3
+    -- score against # trainign compounds and against # reference wells for baselines
+    -- expression mlp with re encoded inputs at fixed hyperparams? needs to wait on the emlp that is running rn (scaled input job)
+
+-- notes:
+    -- clean all of the results and logs 
+    -- simplify code
+    -- lvl3 results analysis:
+        -- headline as score divided by ceiling (w/ simple baseline as 0)
+            -- then also show RMSE
+            -- then keep raw pearson and drug part in supp
+        -- need?
+            -- paired boostrap (gives CI on diff between two models)
+            -- each compound tested once 
+            -- score test drugs in two groups: mechanism present in training and mechanism not present in training
+            -- expression MLP with rescaled inputs?
+                -- plain gene z shrunk by a constant got most of same gain
+        -- fig 1, 2
+            -- ranks keep most info; baselines perform same on either encoding
+        -- fig 2d, fig 3c/d
+            -- compound identification limited by compound replicate consistency
+            -- perturbation prediction limited by gene and cl ceiling
+        -- fig 3
+            -- encoding only matters once the model is a transformer; rank is worse
+        -- fig 4, 5
+            -- pretraining tasks are learned by pretraining quality does not transfer by gene
+            -- expression the same across all 3 tasks; rank MLM > ER > lr
+        -- 
+
+-- later:
+    -- plate held out lvl2 runs needed maybe ... (try on baselines first to see if different)
+    -- label efficiency curves...?
+
+-- on hold:
+    -- ablations
+        -- one arm scaled up architecture??
+        -- PCA hybrid??
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+        -- take split's test drugs
+        -- draw same # drugs at random w/ replace't
+        -- score both models on same resampled set; record diff
+        -- repeat 2k times; middle 95% of differences is the CI
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 8 2026 ###
+
+-- running:
+    -- RUNNING scaled input lvl3 emlp; ETA tmo
+        -- this essentially scales input to 0.1; making the inputs closer to the size of the rank features
+        -- prelim results: does better; meaning that rank actually does not have a benefit
+            -- thus would need to tune input_scale as a hyperparam as well as redo it on lvl2
+    -- PENDING size matched mlp for lvl3
+
+-- next:
+    -- PENDING re-eval pre-trainings validation for per cl dots in figure (for loss vs rank pos)
+    -- score against # trainign compounds and against # reference wells for baselines and tfs
+    -- re-run lvl2 tfs w/ bigger (1024?) head width
+    -- expression mlp with re encoded inputs at fixed hyperparams? needs to wait on the emlp that is running rn (scaled input job)
+
+-- notes:
+    -- clean all of the results and logs 
+    -- simplify code
+    -- lvl3 results analysis:
+        -- need?
+            -- paired boostrap (gives CI on diff between two models)
+            -- each compound tested once 
+            -- score test drugs in two groups: mechanism present in training and mechanism not present in training
+            -- expression MLP with rescaled inputs?
+                -- plain gene z shrunk by a constant got most of same gain
+    -- in fig5_factors.png:
+        -- lvl2:
+            -- rank MLP and both no-pt tfs show same pattern
+            -- compound identity (reproducibility) is main driver
+            -- well position ~ compound identity
+            -- most consistent cl and plates are not best classified; peaks in middle
+                -- DONE check
+                    -- inverted U is explained by training exposure
+                    -- Low-consistency lines are well represented in training but noisy, so accuracy is lower.
+                    -- High-consistency lines have clean data, but the model has seen few examples of them, so accuracy is also lower.
+                    -- Middle lines have enough of both, so they do best. That's the inverted U.
+                    -- not really a central observation tho
+            -- rank always worse than exp
+                -- except for in mlp; rank input helps on noisy compounds
+        -- lvl3:
+            -- rank gap widens as repro rises but mlm closes the rank gap
+                -- where the response is clean and predictable, rank input falls further behind expression
+                -- magnitude information matters most when there's a real signal to predict, and ranking throws that away
+            -- except for in mlp; rank input helps again
+        -- DONE split-level check (that each pattern holds in all 5 training splits)
+            -- so yes, the above conclusions hold!
+        -- one thing: why the MLP and transformers diverge is untested, not sure if needed 
+    -- so one issue is that lvl3 checkpts and hyperparams were chosen based off of raw pearson, is this standard in the field or no?
+
+-- later:
+    -- plate held out lvl2 runs needed maybe ... (try on baselines first to see if different)
+    -- label efficiency curves...?
+
+-- on hold:
+    -- ablations
+        -- one arm scaled up architecture??
+        -- PCA hybrid??
+    -- T1: honestly not sure if we need
+    -- LDA probe: much later issue
+    -- paired boostrapping
+        -- take split's test drugs
+        -- draw same # drugs at random w/ replace't
+        -- score both models on same resampled set; record diff
+        -- repeat 2k times; middle 95% of differences is the CI

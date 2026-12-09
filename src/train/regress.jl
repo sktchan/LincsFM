@@ -8,7 +8,7 @@ function lvl3_inputs(cfg::Dict, t::Lvl3Task, d::LincsData)
         m == "rmlp" && return rank_features(gene_ranks(t.R, d.medians), t.R)
         _flag(get(cfg, "standardize", false)) || return Matrix{Float32}(t.R)
         clip = Float32(get(cfg, "clip", 10)); Z = (t.R .- d.gene_mean) ./ d.gene_sd
-        return clip > 0 ? clamp.(Z, -clip, clip) : Z
+        return (clip > 0 ? clamp.(Z, -clip, clip) : Z) .* Float32(get(cfg, "input_scale", 1))   # input_scale shrinks the z-scores (rank features have sd ~0.29)
     end
     return model_input(parse_input(cfg["input"]), t.R, d, cfg)
 end
@@ -167,13 +167,15 @@ function baseline_lvl3(cfg::Dict; data::Union{Nothing,LincsData} = nothing)
     Xin = lvl3_inputs(cfg, t, d); ys = lvl3_ystats(t, sp.train)
     e = Int(get(cfg, "id_dim", 64))
     seed_all!(seed)
-    sizes = mlp_sizes(G + 2e, G, cfg["n_layers"], get(cfg, "mlp_hidden_dim", 0); shape=get(cfg, "mlp_shape", "const"))
+    # param_budget: constant width set so MLP + target / plate embeddings match a parameter count (e.g. the lvl3 transformer's)
+    h = haskey(cfg, "param_budget") ? mlp_width(G + 2e, G, cfg["n_layers"], cfg["param_budget"] - e * (length(t.targets) + length(t.plates))) : get(cfg, "mlp_hidden_dim", 0)
+    sizes = mlp_sizes(G + 2e, G, cfg["n_layers"], h; shape=get(cfg, "mlp_shape", "const"))
     model = to_device(MLPRegressor(Flux.Embedding(length(t.targets) => e), Flux.Embedding(length(t.plates) => e), mlp_model(sizes, drop)))
     opt = Flux.setup(Optimisers.AdamW(lr, (0.9, 0.999), wd), model)
-    name = get(cfg, "run_name", "$(model_name)$(model_name == "emlp" && _flag(get(cfg, "standardize", false)) ? "_z" : "")_lvl3")
+    name = get(cfg, "run_name", "$(model_name)$(model_name == "emlp" && _flag(get(cfg, "standardize", false)) ? "_z" : "")$(haskey(cfg, "param_budget") ? "_pm" : "")_lvl3")
     dir = run_dir(cfg, "baseline", name)
     cfg = merge(cfg, Dict("wandb_name" => "$(name)_s$(seed)_split$(s)"))
-    @printf("baseline %s | %s, split %s | MLP %s | lr %.3g | dir %s\n", name, t.name, t.seeds[s], join(sizes, "-"), lr, dir)
+    @printf("baseline %s | %s, split %s | MLP %s (%d params) | lr %.3g | dir %s\n", name, t.name, t.seeds[s], join(sizes, "-"), length(Flux.destructure(model)[1]), lr, dir)
     r = train_regressor!(model, opt, t, Xin, ys, sp, base, cfg)
     return save_regression_run(dir, cfg, r, t, s, sp, (name = name, input = baseline_input_name(model_name), mode = "baseline", objective = model_name))
 end

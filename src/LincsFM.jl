@@ -41,7 +41,7 @@ export Encoder, Classifier, MLM, ERecon, LRecon, objective_from
 export pretrain, finetune, load_config, load_encoder
 export baseline, lda_baseline, trivial_baselines
 export run_probe, run_health, run_bootstrap
-export Lvl3Task, lvl3_task, lvl3_split, well_inputs, predict_conditions, score_lvl3, lvl3_drug_ceiling
+export Lvl3Task, lvl3_task, lvl3_split, well_inputs, predict_conditions, score_lvl3, score_lvl3_plate, plate_design, lvl3_drug_ceiling
 export Regressor, MLPRegressor, finetune_lvl3, baseline_lvl3, lvl3_linear_baselines
 
 end

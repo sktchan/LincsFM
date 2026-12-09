@@ -1,0 +1,12 @@
+# lvl3 relu MLP on z-scored reference expression with the lvl3 ETF transformer's parameter count (1,970,514 incl. target / plate embeddings); lr, dropout, depth from sweep
+model = "emlp"
+level = "lvl3"
+standardize = true
+clip = 10
+id_dim = 64
+param_budget = 1970514
+lr = 2.56e-4
+drop_prob = 0.086
+n_layers = 6
+max_steps = 60000
+eval_every = 1000

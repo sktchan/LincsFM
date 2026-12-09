@@ -1,0 +1,10 @@
+# lvl3 relu MLP on reference rank features with the lvl3 RTF transformer's parameter count (2,095,442 incl. target / plate embeddings); lr, dropout, depth from sweep
+model = "rmlp"
+level = "lvl3"
+id_dim = 64
+param_budget = 2095442
+lr = 1.34e-5
+drop_prob = 0.171
+n_layers = 6
+max_steps = 60000
+eval_every = 1000
