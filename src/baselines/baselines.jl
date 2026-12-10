@@ -23,6 +23,7 @@ function baseline_inputs(d::LincsData, idx, sp, model::AbstractString, cfg::Dict
     else
         info = "raw expression"
     end
+    s = Float32(get(cfg, "input_scale", 1)); s == 1 || (X = X .* s; info *= @sprintf(", input scale %g", s))   # input_scale: constant multiplier (as lvl3)
     return X[:, sp.train], X[:, sp.val], X[:, sp.test], info
 end
 

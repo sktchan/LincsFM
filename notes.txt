@@ -1555,3 +1555,116 @@
         -- draw same # drugs at random w/ replace't
         -- score both models on same resampled set; record diff
         -- repeat 2k times; middle 95% of differences is the CI
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 9 2026 ###
+
+-- running:
+    -- DONE scaled input lvl3 emlp; ETA tmo
+        -- this essentially scales input to 0.1; making the inputs closer to the size of the rank features
+        -- prelim results: does better; meaning that rank actually does not have a benefit
+            -- thus would need to tune input_scale as a hyperparam as well as redo it on lvl2
+        -- did at the same as rank mlp
+    -- DONE size matched mlp for lvl3
+        -- did at the same as tf again
+        -- although this did worse at ranks
+            -- suggests that with a sufficient amount of capacity, any model can undo the rank transform
+            -- with little capacity, it begins to cost
+            -- likely appears worse on lvl3 than on lvl2 because lvl3 needs to map back to expression scale
+            -- could do the larger transformer run but tbh probably not relevant or necessary
+    -- DONE re-eval pre-trainings validation for per cl dots in figure (for loss vs rank pos)
+    -- RUNNING input scale lvl3 rmlp just to verify emlp didn't get more tuning
+    -- RUNNING input scale lvl2 emlp to see if holds up on lvl2 as well
+
+-- claims:
+    1. encoding makes no difference for linear models and MLPs
+    2. transformers don't beat mlps of same size
+    3. pre-training helps transformers a little, mostly w/ rank input, never past the mlp
+    4. pre-training is limited by low entropy positions
+    5. downstream is limited by replicate consistency
+
+-- issues:
+    -- lvl2 transformers don't have head width tuned like mlps or lvl3 transformers
+        -- PENDING
+    -- lvl3 pre-training leakage (saw 80% of test compounds' profiles)
+        -- MAYBE
+    -- lvl3 mlp gain shows up in correlation only, not error
+        -- just state mlp better per gene, explains no more variance than linear
+    -- distances disagree uses uncentred cosine
+        -- DONE
+    -- init difference in mlm rtf vs scratch rtf
+        -- PENDING
+
+-- should be addressed:
+    -- label efficiency in transformers
+    -- one larger transformer at lvl2 (scratch, mlm) for scaling laws
+    -- instead of PCA hybrid, rtf w/ scalar rank proj in place of embedding lookup (testing diff encoders)
+        -- rank is computed from expression, so combining adds no information; it can only make that information easier to use
+        -- hybrid only changes the paper if it beats the mlp or explains why ranks cost transformers
+        -- potential candidates:
+            -- per gene standardized rank as a scalar; alr ran: made no diff on lvl2
+                -- MAYBE real run?
+            -- fixed sinusoidal rank code
+            -- both channels in each token (all embeddings?)
+            -- averaging expression and rank model's predictions (do the two make diff errors?)
+                -- DONE check; mixing inputs in tf gives same gain as two exp models; thus hybrids are unlikely to beat
+
+-- post-hoc analyses:
+    -- scratch rtf diagnostics
+        -- DONE; scratch rtf was not a failed test
+    -- boostrap contrasts for transformers
+        -- DONE; see results
+    -- transfer baseline
+        -- DONE; copy the reference response is much lower than ridge
+    -- split lvl3 score into a shared and target-specific part
+        -- DONE; all odels mostly predict the common response; mlps do best tho
+    -- knn by mechanism on frozen embeddings
+        -- MAYBE
+    -- parameter table
+        -- DONE; need something like flops??
+
+-- figs:
+    1. ranks keep each gene's variation, middle of rank carries no gene identity
+    2. for linear models and mlps, encoding does not matter
+    3. attention adds nothing over an mlp of the same size; without pre-training rtf fails
+    4. pre-training helps transformers esp with rank; never reaches mlp. mlm learns extreme positions
+    5. performance tracks replicate consistency, rank cost lives in high signal genes and cell lines
+
+-- to note in writing:
+    -- fig1: centred vs uncentred
+        -- ranks retain variation and distances between profiles after centering cosine (subtract each gene's mean first)
+    -- fig2: mlp vs. linear
+        -- mlp predicts drug's common response better and picks up some target specific signal
+        -- report RMSE and R^2 in addition to pearson
+    -- limitations/methods: npc reference line chosen from where linear did worse; wanted nonlinear relationship?
+    -- methods: metric chosen after the finals?
+    -- fig4: rank-based pre-training is dominanted by entropy positions
+        -- this is true for both exp and rank mlm
+        -- does not explain downstream gap because:
+            -- mlm rtf is better at pre-training task than mlm etf on top-1 acc but loss is not better so exp technically learned more
+            -- mid rank genes aren't where rank models lose in downstream
+        -- re: supp_rank_table.png:
+            -- fine tuning need sto know whether gene at rank is unusual, which requires knowing the typical rank of g
+            -- no pt does not provide that, but pre-training does
+            -- thus how well the embedding knows each gene's rank spread lines up with rank input performance
+            -- expression input does not need gene-level knowledge like that
+            -- isnt low entropy adjacent to reproducibility?
+                -- no; entropy is computed over all profiles
+        -- weak middle entropy is a property of the data, not a training issue
+        -- the genes mlm predicts well have higher replicate ceilings
+        -- usual rank barely differs between genes; what differs is variability
+        -- pretraining allow to see rank variability 
+        -- rank vs exp:
+            -- after pre-training, both inputs' embeddings know each gene's usual rank equally well
+            -- without pre-training neither knows it
+            -- yet, etf works fine wihtout it and rtf does not
+            -- expression maps directly onto the target while rank has to be rescaled by how much that gene normaly moves
+            -- the asymmetry there is why pre-training helps rank input more
+    -- across pre-training tasks:
+        -- ER: ranks keep information, fine-tuning can't use it
+        -- MLM: only objective that makes rank fine-tuning work
+        -- LR: ranks learn less, LR gives no benefit for either input
+        -- across exp, all objectives are same; in rank, objectives diverge
+        -- frozen probes != fine-tuning for ranks
+        -- need to solve init confound

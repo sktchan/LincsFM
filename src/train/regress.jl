@@ -5,7 +5,7 @@
 function lvl3_inputs(cfg::Dict, t::Lvl3Task, d::LincsData)
     m = get(cfg, "model", "")
     if m in ("emlp", "rmlp")
-        m == "rmlp" && return rank_features(gene_ranks(t.R, d.medians), t.R)
+        m == "rmlp" && return rank_features(gene_ranks(t.R, d.medians), t.R) .* Float32(get(cfg, "input_scale", 1))
         _flag(get(cfg, "standardize", false)) || return Matrix{Float32}(t.R)
         clip = Float32(get(cfg, "clip", 10)); Z = (t.R .- d.gene_mean) ./ d.gene_sd
         return (clip > 0 ? clamp.(Z, -clip, clip) : Z) .* Float32(get(cfg, "input_scale", 1))   # input_scale shrinks the z-scores (rank features have sd ~0.29)

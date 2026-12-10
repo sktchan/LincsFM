@@ -12,9 +12,11 @@ cluster = jldopen(f -> Int.(f["drug_cluster"]), cfg["lvl3_path"], "r")
 tsv, hdr = readdlm(joinpath(cfg["results_dir"], "finetune_lvl3.tsv"), '\t', String; header=true); h = Dict(n => i for (i, n) in enumerate(vec(hdr)))
 rundir(name, seed) = tsv[findlast(i -> tsv[i, h["name"]] == name && tsv[i, h["split"]] == seed && tsv[i, h["task"]] == t.name, 1:size(tsv, 1)), h["dir"]]
 runs = ["emlp" => "final_emlp_z_lvl3_NPC_80k", "rmlp" => "final_rmlp_lvl3_NPC_80k", "scratch_etf" => "final_scratch_etf_lvl3_NPC", "scratch_rtf" => "final_scratch_rtf_lvl3_NPC",
-        "mlm_etf" => "final_pretrained_mlm_etf_lvl3_NPC", "mlm_rtf" => "final_pretrained_mlm_rtf_lvl3_NPC", "erecon_etf" => "final_pretrained_erecon_etf_lvl3_NPC"]
+        "mlm_etf" => "final_pretrained_mlm_etf_lvl3_NPC", "mlm_rtf" => "final_pretrained_mlm_rtf_lvl3_NPC", "erecon_etf" => "final_pretrained_erecon_etf_lvl3_NPC",
+        "emlp_scale" => "final_emlp_scale_lvl3_NPC_80k", "emlp_scale_pm" => "final_emlp_scale_pm_lvl3_NPC_80k", "rmlp_pm" => "final_rmlp_pm_lvl3_NPC_80k"]
 contrasts = [("rmlp", "ridge"), ("emlp", "ridge"), ("mlm_etf", "ridge"), ("erecon_etf", "ridge"), ("mlm_rtf", "ridge"), ("rmlp", "emlp"),
-             ("mlm_etf", "scratch_etf"), ("mlm_rtf", "scratch_rtf")]
+             ("mlm_etf", "scratch_etf"), ("mlm_rtf", "scratch_rtf"),
+             ("emlp_scale", "ridge"), ("rmlp", "emlp_scale"), ("rmlp_pm", "emlp_scale_pm"), ("emlp_scale", "emlp")]   # input-scaled / parameter-matched MLPs (Dec 9)
 metrics = ["raw_r", "plate_r", "rmse"]
 rowr(A, C) = vec(sum(A .* C; dims=2) ./ sqrt.(sum(abs2, A; dims=2) .* sum(abs2, C; dims=2)))
 # scores of every model for condition weights w (cluster multiplicities): targets = (loc, X or nothing)
