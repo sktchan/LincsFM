@@ -1,0 +1,9 @@
+# mlm rtf control: chosen run's settings (lr 8.1e-3) with the linear rank table init of erecon / lrecon / scratch
+base = "base.toml"
+input = "rtf"
+objective = "mlm"
+lr = 0.0081
+drop_prob = 0.0041
+mask_ratio = 0.15
+init = "tok_norm"
+run_name = "mlm_rtf_toknorm"

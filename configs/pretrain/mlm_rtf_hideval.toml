@@ -1,0 +1,9 @@
+# mlm rtf control: chosen run's settings (lr 8.1e-3), hides the value and predicts the rank (the mlm etf task)
+base = "base.toml"
+input = "rtf"
+objective = "mlm"
+lr = 0.0081
+drop_prob = 0.0041
+mask_ratio = 0.15
+mlm_hide = "value"
+run_name = "mlm_rtf_hideval"

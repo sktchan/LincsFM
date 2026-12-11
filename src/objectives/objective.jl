@@ -24,7 +24,10 @@ hidden_tokens(h, idx) = reshape(h, size(h, 1), :)[:, idx]
 function objective_from(cfg::Dict)
     name = cfg["objective"]
     r = Float64(cfg["mask_ratio"])
-    name == "mlm" && return MLM(r)
+    if name == "mlm"
+        h = Symbol(get(cfg, "mlm_hide", "auto")); h in (:auto, :value) || error("mlm_hide must be auto or value")
+        return MLM(r, h)
+    end
     name == "erecon" && return ERecon(r)
     name == "lrecon" && return LRecon(r, Float32(cfg["ema_decay"]))
     error("unknown objective $name (mlm, erecon, lrecon)")

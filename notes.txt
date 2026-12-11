@@ -1668,3 +1668,86 @@
         -- across exp, all objectives are same; in rank, objectives diverge
         -- frozen probes != fine-tuning for ranks
         -- need to solve init confound
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 10 2026 ###
+
+-- running:
+    -- DONE input scale lvl3 rmlp just to verify emlp didn't get more tuning
+        -- scaling does not help here as it does with emlp
+    -- DONE input scale lvl2 emlp and rmlp to see if holds up on lvl2 as well
+        -- emlp best at 0.3: 0.565, rmlp best at 1: 0.539
+        -- so rank mlp doesn't need scaling here (same pattern as lvl3)
+        -- emlp is also pretty much the same
+    -- DONE boostrap contrasts between MLM-LR, ER-LR, scaled rmlp
+        -- MLM > LR holds for both inputs at both levels
+        -- MLM > ER holds for rank at lvl3 only
+        -- ER > LR isn't consistent
+        -- so uh not rly helpful
+    -- comparisons between pre-training objectives:
+        -- DONE frozen probe metrics across 3 pt runs per obj
+        -- DONE common hidden gene recoery probe and co expression probe for diff obj
+            -- ER doesn't depend on the encoding at all
+            -- MLM learns something different from each encoding
+            -- LR learns less from ranks
+            -- none of the pre-training measures explains why MLM gives the best rank fine-tune
+            -- why MLM is best is unexplained; could be:
+                -- its task of hiding the gene
+                -- its default init
+                -- some other property? 
+        -- DONE pre-training evals on lvl3 cl
+            -- MLM in both inputs learn only extremes
+            -- ER explains a similar share at every position for both inputs
+    -- RUNNING init control of tok_norm on mlm
+    -- RUNNING task control of hiding the value and predicting the rank, same as mlm etf but on mlm rtf 
+
+-- issues:
+    -- lvl2 transformers don't have head width tuned like mlps or lvl3 transformers
+        -- MAYBE
+        -- this would also need a param matched run for the mlps tho
+        -- maybe can do a quick check to see if it would change any conclusions - if not, then no need for full runs
+        -- at 40k steps, 1024 head tf w/ small mlp still did worse...
+        -- tbh i think its fine
+    -- init difference in mlm rtf vs scratch rtf
+        -- RUNNING
+        -- mlm used random init, scratch/lr/er used linear rank table (pt and scratch ft)
+        -- mlm used random init, scratch/lr/er used rescaled gene table (pt and scratch ft)
+        -- this was decided as a result of linear rank table (tok_norm) being better than default for the ones we chosen
+        -- although mlm was never tested with tok_norm?
+        -- need to run:
+            -- initialization control of tok_norm on mlm
+            -- task control of hiding the value and predicting the rank, same as mlm etf
+    -- lvl3 pre-training leakage (saw 80% of test compounds' profiles)
+        -- MAYBE
+    -- re: input scale tests
+        -- lvl3:
+            -- original: emlp=.155, rmlp=.185
+            -- input scale 0.1: emlp=.184
+            -- parameter matched: emlp=.149, rmlp=.122 (using original rmlp and input scale emlp)
+        -- lvl2:
+            -- original: emlp=.554, rmlp=.555
+            -- parameter matched: emlp=.422, rmlp=.430
+            -- probably not really worth it to run input scale final for emlp here; its pre much the same
+        -- although maybe need to re-run lvl3 input scale final w/ holding lr and architecture constant to see if its truly the input scale diff?
+            -- tbh i think its fine
+
+-- should be addressed:
+    -- label efficiency in transformers
+        -- MAYBE
+    -- one larger transformer at lvl2 (scratch, mlm) for scaling laws
+        -- MAYBE
+    -- instead of PCA hybrid, rtf w/ scalar rank proj in place of embedding lookup (testing diff encoders)
+        -- rank is computed from expression, so combining adds no information; it can only make that information easier to use
+        -- hybrid only changes the paper if it beats the mlp or explains why ranks cost transformers
+        -- potential candidates:
+            -- per gene standardized rank as a scalar; alr ran: made no diff on lvl2
+                -- MAYBE real run?
+            -- fixed sinusoidal rank code
+            -- both channels in each token (all embeddings?)
+    -- to see what embeddings are what helps ranks
+        -- MAYBE run gene embedding transplant
+    -- also double-check what the acc architecutre of parameter matched mlps mean
+
+-- post-hoc analyses:
+    -- knn by mechanism on frozen embeddings
