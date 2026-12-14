@@ -8,3 +8,4 @@ test/
 *.jld2
 *.sh
 *.md
+*.out

@@ -1751,3 +1751,118 @@
 
 -- post-hoc analyses:
     -- knn by mechanism on frozen embeddings
+
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 11 2026 ###
+
+-- running:
+    -- DONE init control of tok_norm on mlm
+        -- mlm rtf comes from objective, not init
+    -- DONE task control of hiding the value and predicting the rank, same as mlm etf but on mlm rtf 
+        -- mlm rtf on expression task is similar to mlm etf on expression task
+
+-- issues:
+    -- lvl2 transformers don't have head width tuned like mlps or lvl3 transformers
+        -- MAYBE
+        -- this would also need a param matched run for the mlps tho
+        -- maybe can do a quick check to see if it would change any conclusions - if not, then no need for full runs
+        -- at 40k steps, 1024 head tf w/ small mlp still did worse...
+        -- tbh i think its fine
+    -- lvl3 pre-training leakage (saw 80% of test compounds' profiles)
+        -- MAYBE
+
+-- should be addressed:
+    -- label efficiency in transformers
+        -- MAYBE
+    -- one larger transformer at lvl2 (scratch, mlm) for scaling laws
+        -- MAYBE
+    -- instead of PCA hybrid, rtf w/ scalar rank proj in place of embedding lookup (testing diff encoders)
+        -- rank is computed from expression, so combining adds no information; it can only make that information easier to use
+        -- hybrid only changes the paper if it beats the mlp or explains why ranks cost transformers
+        -- potential candidates:
+            -- per gene standardized rank as a scalar; alr ran: made no diff on lvl2
+                -- MAYBE real run?
+            -- fixed sinusoidal rank code
+            -- both channels in each token (all embeddings?)
+    -- to see what embeddings are what helps ranks
+        -- MAYBE run gene embedding transplant
+    -- also double-check what the acc architecutre of parameter matched mlps mean
+
+-- post-hoc analyses:
+    -- knn by mechanism on frozen embeddings
+    -- calc. delta pearson? or Systema minus mean perturbation? maybe check w/ seb...
+        -- RUNNING delta pearson against plate DMSO, all genes
+        -- RUNNING delta pearson against plate DMSO, top20 genes
+        -- RUNNING delta pearson against target/plate baseline
+        -- RUNNING systema version (centred on mean response of training compounds in that target cl and plate)
+        -- result: 
+            -- delta pearson against dmso cannot separate models
+                -- response relative to dmso is mostly what every compound does in that cell line on that plate
+            -- centring on target/plate baseline gives same ranking as plate adjusted pearson
+            -- keep plate adjusted pearson as headline
+            -- since systema version is like the drug part which only correlates over genes instead of compounds
+                -- thus favours models that underfit palte effects
+                -- also claims are per-gene
+        -- partial pearson correlation given plate:
+            -- both 
+
+-- figs:
+    1. ranks keep each gene's variation and distances between profiles
+    2. linear models and mlps give same result from both inputs
+    3. tfs do not outperform mlps regardless of encoding
+    4. pre-training brings back most of rank cost, objective decides by how much
+        -- mlm can only be solved at the ends of trianing, where entropy is low; er is reverse
+        -- what obejctive learns on pre-train does not predict downstream
+    5. downstream limited by reproducibility; ranked
+        -- rank cost and pre-training gain are both largest where signal is cleanest
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 12 2026 ###
+
+-- running:
+
+-- issues:
+    -- lvl2 transformers don't have head width tuned like mlps or lvl3 transformers
+        -- MAYBE
+    -- lvl3 pre-training leakage (saw 80% of test compounds' profiles)
+        -- MAYBE
+
+-- should be addressed:
+    -- label efficiency in transformers
+        -- MAYBE
+    -- one larger transformer at lvl2 (scratch, mlm) for scaling laws
+        -- MAYBE
+    -- instead of PCA hybrid, rtf w/ scalar rank proj in place of embedding lookup (testing diff encoders)
+        -- rank is computed from expression, so combining adds no information; it can only make that information easier to use
+        -- hybrid only changes the paper if it beats the mlp or explains why ranks cost transformers
+        -- potential candidates:
+            -- per gene standardized rank as a scalar; alr ran: made no diff on lvl2
+                -- MAYBE real run?
+            -- fixed sinusoidal rank code
+            -- both channels in each token (all embeddings?)
+    -- to see what embeddings are what helps ranks
+        -- MAYBE run gene embedding transplant
+    -- also double-check what the acc architecutre of parameter matched mlps mean
+
+-- post-hoc analyses:
+    -- knn by mechanism on frozen embeddings
+
+-- figs:
+    1. ranks keep variation, drop gene baseline levels
+    2. for models that read profile as a vector, encoding does not matter
+    3. for a transformer it does matter, rank loses and mlps > tfs
+    4. pre-training closes most of the rank gap; MLM > ER > LR
+        -- mlm can only be solved at the ends of training, where entropy is low; er is reverse? lr is?
+    5. reproducibility limits every model more than model or input does
+        -- rank cost and pre-training gain are both largest where signal is cleanest?
+
+-- supp: 
+    -- lvl1 results
+    -- delta pearson, systema version, raw pearson against partial pearson
+    -- init control of mlm; do we have other inits for the other tasks to compare?
+    -- learning curves for sweep/final budget
+    --
+
