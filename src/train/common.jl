@@ -1,16 +1,21 @@
 # config, schedules and run directories shared by pretraining and finetuning
 
 const DEFAULTS = Dict{String,Any}(
+    # encoder and input
     "embed_dim" => 128, "hidden_dim" => 128, "n_heads" => 2, "n_layers" => 2, "norm" => "pre_final", "etf_scale" => "raw",
-    "batch_size" => 100, "seed" => 1, "wandb_project" => "", "wandb_group" => "", "results_dir" => joinpath(PKG_DIR, "results"),
+    # training and logging
+    "batch_size" => 100, "seed" => 1, "wandb_project" => "", "wandb_group" => "",
+    # data and results
+    "results_dir" => joinpath(PKG_DIR, "results"),
     "data_path" => joinpath(PKG_DIR, "data", "lincs.jld2"),
-    "lvl3_path" => joinpath(PKG_DIR, "data", "lvl3_NPC_10uM.h5"), "split" => 1)   # lvl3: index file, drug split (1-5 = seeds 42-46)
+    "lvl3_path" => joinpath(PKG_DIR, "data", "lvl3_NPC_10uM.h5"),   # lvl3 index file
+    "split" => 1)                                                     # lvl3 drug split (1-5 = seeds 42-46)
 
 # toml file merged over its base = "<file>" (path relative to the file), if set
 function read_toml(path::AbstractString)
-    t = TOML.parsefile(path)
-    b = pop!(t, "base", nothing)
-    return isnothing(b) ? t : merge(read_toml(joinpath(dirname(path), b)), t)
+    toml = TOML.parsefile(path)
+    base_file = pop!(toml, "base", nothing)
+    return isnothing(base_file) ? toml : merge(read_toml(joinpath(dirname(path), base_file)), toml)
 end
 
 # config = defaults < base toml < toml file < overrides (key = value pairs)
@@ -20,64 +25,101 @@ function load_config(path::Union{Nothing,AbstractString} = nothing, overrides::A
     for (k, v) in Iterators.flatten((overrides, kw))
         cfg[string(k)] = v
     end
-    ck = get(cfg, "ckpt", nothing)
-    ck isa AbstractString && startswith(ck, "@") && (cfg["ckpt"] = resolve_ckpt(ck[2:end], cfg["results_dir"]))
+    # ckpt = @name: the final checkpoint of pretrain run <name>
+    ckpt = get(cfg, "ckpt", nothing)
+    if ckpt isa AbstractString && startswith(ckpt, "@")
+        cfg["ckpt"] = resolve_ckpt(ckpt[2:end], cfg["results_dir"])
+    end
     return cfg
 end
 
 # parse "key=value" command-line overrides (numbers and bools parsed, else strings)
 function parse_overrides(args)
-    out = Dict{String,Any}()
-    for a in args
-        k, v = split(a, "="; limit=2)
-        b = lowercase(v)
-        out[k] = something(tryparse(Int, v), tryparse(Float64, v), b == "true" ? true : b == "false" ? false : String(v))
+    overrides = Dict{String,Any}()
+    for arg in args
+        key, value = split(arg, "="; limit=2)
+        lower = lowercase(value)
+        overrides[key] = something(tryparse(Int, value), tryparse(Float64, value),
+                                   lower == "true" ? true : lower == "false" ? false : String(value))
     end
-    return out
+    return overrides
 end
 
 # script config from the command line: [<config.toml>] key=value ...; prints the trial line under a wandb sweep agent
 function cli_config(args)
-    haskey(ENV, "WANDB_SWEEP_ID") && println("sweep trial $(ENV["WANDB_SWEEP_ID"]) run $(get(ENV, "WANDB_RUN_ID", "?")) | $(join(args, ' '))")
-    file = !isempty(args) && !occursin('=', args[1])
-    return load_config(file ? args[1] : nothing, parse_overrides(file ? args[2:end] : args))
+    if haskey(ENV, "WANDB_SWEEP_ID")
+        println("sweep trial $(ENV["WANDB_SWEEP_ID"]) run $(get(ENV, "WANDB_RUN_ID", "?")) | $(join(args, ' '))")
+    end
+    has_file = !isempty(args) && !occursin('=', args[1])
+    return load_config(has_file ? args[1] : nothing, parse_overrides(has_file ? args[2:end] : args))
 end
 
 # checkpoint pointers: <results_dir>/ckpt/<name> holds the final checkpoint of a finished pretrain run (ckpt=@name)
 ckpt_pointer(results_dir, name) = joinpath(results_dir, "ckpt", name)
 function resolve_ckpt(name::AbstractString, results_dir::AbstractString)
-    f = ckpt_pointer(results_dir, name)
-    isfile(f) || error("no checkpoint pointer $f (written when pretrain run $name finishes)")
-    return String(strip(read(f, String)))
+    pointer_path = ckpt_pointer(results_dir, name)
+    isfile(pointer_path) || error("no checkpoint pointer $pointer_path (written when pretrain run $name finishes)")
+    return String(strip(read(pointer_path, String)))
 end
 
-# linear warmup then cosine to 0
-cosine_lr(step::Int, total::Int, base::Float64, warmup::Int) = step <= warmup ? base * step / warmup :
-    base * 0.5 * (1 + cos(pi * min(1.0, (step - warmup) / max(1, total - warmup))))
+# linear warmup to base, then cosine decay to 0 at step total
+function cosine_lr(step::Int, total::Int, base::Float64, warmup::Int)
+    if step <= warmup
+        base * step / warmup
+    else
+        base * 0.5 * (1 + cos(pi * min(1.0, (step - warmup) / max(1, total - warmup))))
+    end
+end
 
-# global gradient norm
+# global gradient norm: sqrt of the sum of squares of every array in the gradient tree
 function grad_norm(g)
-    s = Ref(0.0)
-    fmap(x -> (x isa AbstractArray{<:Number} && (s[] += Float64(sum(abs2, x))); x), g; exclude = x -> x isa AbstractArray)
-    return sqrt(s[])
+    sq_sum = Ref(0.0)
+    fmap(g; exclude = x -> x isa AbstractArray) do x
+        if x isa AbstractArray{<:Number}
+            sq_sum[] += Float64(sum(abs2, x))
+        end
+        x
+    end
+    return sqrt(sq_sum[])
 end
 
-seed_all!(seed::Int) = (Random.seed!(seed); CUDA.functional() && CUDA.seed!(seed); nothing)
+function seed_all!(seed::Int)
+    Random.seed!(seed)
+    CUDA.functional() && CUDA.seed!(seed)
+    nothing
+end
 
 # results/<stage>/<name>/<timestamp>_s<seed>_j<job>
 function run_dir(cfg::Dict, stage::String, name::String)
-    ts = Dates.format(now(), "yyyy-mm-dd_HH-MM-SS")
+    timestamp = Dates.format(now(), "yyyy-mm-dd_HH-MM-SS")
     job = get(ENV, "SLURM_JOB_ID", "local")
-    d = joinpath(cfg["results_dir"], stage, name, "$(ts)_s$(cfg["seed"])_j$(job)")
-    mkpath(d)
-    return d
+    dir = joinpath(cfg["results_dir"], stage, name, "$(timestamp)_s$(cfg["seed"])_j$(job)")
+    mkpath(dir)
+    return dir
 end
 
 gpu_name() = CUDA.functional() ? CUDA.name(CUDA.device()) : "cpu"
-git_hash() = (try readchomp(pipeline(`git -C $PKG_DIR rev-parse --short HEAD`; stderr=devnull)) catch; "nogit" end)
 
-# columns of X in batches of bs, as device inputs
-batches(f, X, bs) = (f(X[:, s:min(s + bs - 1, size(X, 2))]) for s in 1:bs:size(X, 2))
+function git_hash()
+    try
+        readchomp(pipeline(`git -C $PKG_DIR rev-parse --short HEAD`; stderr=devnull))
+    catch
+        "nogit"
+    end
+end
+
+# columns of X in batches of batch_size, as device inputs
+batches(f, X, batch_size) = (f(X[:, start:min(start + batch_size - 1, size(X, 2))])
+                             for start in 1:batch_size:size(X, 2))
 
 # TF32 matmuls (as the Nov 2026 fastobj runs); cfg tf32 = false keeps full Float32
-set_math!(cfg::Dict) = (CUDA.functional() && (get(cfg, "tf32", true) ? CUDA.math_mode!(CUDA.FAST_MATH; precision=:TensorFloat32) : CUDA.math_mode!(CUDA.DEFAULT_MATH)); nothing)
+function set_math!(cfg::Dict)
+    if CUDA.functional()
+        if get(cfg, "tf32", true)
+            CUDA.math_mode!(CUDA.FAST_MATH; precision=:TensorFloat32)
+        else
+            CUDA.math_mode!(CUDA.DEFAULT_MATH)
+        end
+    end
+    nothing
+end

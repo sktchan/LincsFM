@@ -3,59 +3,84 @@ using Pkg; Pkg.activate(joinpath(dirname(@__DIR__), "env", Sys.ARCH == :aarch64 
 using LincsFM, JLD2, Statistics, Random, Printf, LinearAlgebra
 const M = LincsFM
 
-out = get(Dict(split(a, "="; limit=2) for a in ARGS), "out", joinpath(M.PKG_DIR, "results", "figures", "compound_response.jld2"))
-d = M.load_data(); X = d.X; G = size(X, 1); m = d.meta; keep = M.keep_mask(d)
+out_path = get(Dict(split(a, "="; limit=2) for a in ARGS), "out",
+               joinpath(M.PKG_DIR, "results", "figures", "compound_response.jld2"))
+lincs = M.load_data()
+X = lincs.X
+num_genes = size(X, 1)
+meta = lincs.meta
+keep = M.keep_mask(lincs)
 
 # mean DMSO profile per plate
-S = Dict{String,Vector{Float64}}(); C = Dict{String,Int}()
-for j in findall(keep .& (m.pert_type .== "ctl_vehicle"))
-    p = m.det_plate[j]; s = get!(() -> zeros(G), S, p); s .+= view(X, :, j); C[p] = get(C, p, 0) + 1
+plate_sums = Dict{String,Vector{Float64}}()
+plate_n = Dict{String,Int}()
+for j in findall(keep .& (meta.pert_type .== "ctl_vehicle"))
+    plate = meta.det_plate[j]
+    sums = get!(() -> zeros(num_genes), plate_sums, plate)
+    sums .+= view(X, :, j)
+    plate_n[plate] = get(plate_n, plate, 0) + 1
 end
-dmso = Dict(p => S[p] ./ C[p] for p in keys(S))
-dz(j) = (view(X, :, j) .- dmso[m.det_plate[j]]) ./ d.gene_sd
+dmso = Dict(plate => plate_sums[plate] ./ plate_n[plate] for plate in keys(plate_sums))
+dz(j) = (view(X, :, j) .- dmso[meta.det_plate[j]]) ./ lincs.gene_sd   # delta of profile j
 
-idx, y, names = M.labels(d, "lvl2")
-K = length(names); prof = [Int[] for _ in 1:K]
+idx, y, compound_names = M.labels(lincs, "lvl2")
+n_compounds = length(compound_names)
+profiles = [Int[] for _ in 1:n_compounds]   # profile columns of each compound
 for (j, c) in zip(idx, y)
-    haskey(dmso, m.det_plate[j]) && push!(prof[c], j)
+    haskey(dmso, meta.det_plate[j]) && push!(profiles[c], j)
 end
 
 # response size = median RMS delta; centroid = mean delta
-response = zeros(K); cent = zeros(G, K)
-for c in 1:K
-    r = Float64[]
-    for j in prof[c]
-        v = dz(j); push!(r, sqrt(mean(abs2, v))); cent[:, c] .+= v
+response = zeros(n_compounds)
+centroid = zeros(num_genes, n_compounds)
+for c in 1:n_compounds
+    rms = Float64[]
+    for j in profiles[c]
+        v = dz(j)
+        push!(rms, sqrt(mean(abs2, v)))
+        centroid[:, c] .+= v
     end
-    response[c] = median(r); cent[:, c] ./= length(prof[c])
+    response[c] = median(rms)
+    centroid[:, c] ./= length(profiles[c])
 end
 
 # replicate consistency = median Pearson of delta between two profiles of the same compound, cell line and dose (<= 10 pairs per group, <= 300 per compound)
-rng = MersenneTwister(1); consistency = fill(NaN, K)
-for c in 1:K
-    grp = Dict{Tuple{String,String},Vector{Int}}()
-    for j in prof[c]; push!(get!(grp, (m.cell_iname[j], m.pert_dose[j]), Int[]), j); end
-    rs = Float64[]
-    for v in values(grp)
+rng = MersenneTwister(1)
+consistency = fill(NaN, n_compounds)
+for c in 1:n_compounds
+    groups = Dict{Tuple{String,String},Vector{Int}}()
+    for j in profiles[c]
+        push!(get!(groups, (meta.cell_iname[j], meta.pert_dose[j]), Int[]), j)
+    end
+    pair_r = Float64[]
+    for v in values(groups)
         length(v) < 2 && continue
         for _ in 1:min(10, length(v) * (length(v) - 1) ÷ 2)
-            a, b = randperm(rng, length(v))[1:2]; push!(rs, cor(dz(v[a]), dz(v[b])))
+            a, b = randperm(rng, length(v))[1:2]
+            push!(pair_r, cor(dz(v[a]), dz(v[b])))
         end
-        length(rs) >= 300 && break
+        length(pair_r) >= 300 && break
     end
-    isempty(rs) || (consistency[c] = median(rs))
+    if !isempty(pair_r)
+        consistency[c] = median(pair_r)
+    end
 end
 
 # distinctness = 1 - highest cosine between this compound's centroid and any other compound's
-cn = cent ./ sqrt.(sum(abs2, cent; dims=1)); Cs = cn' * cn; Cs[diagind(Cs)] .= -Inf
-nearest_cos = vec(maximum(Cs; dims=2))
+unit_centroid = centroid ./ sqrt.(sum(abs2, centroid; dims=1))
+cos_sim = unit_centroid' * unit_centroid
+cos_sim[diagind(cos_sim)] .= -Inf
+nearest_cos = vec(maximum(cos_sim; dims=2))
 
-ncell = [length(unique(m.cell_iname[prof[c]])) for c in 1:K]
-ndose = [length(unique(m.pert_dose[prof[c]])) for c in 1:K]
-nplate = [length(unique(m.det_plate[prof[c]])) for c in 1:K]
-topcell = [maximum(values(Dict(u => count(==(u), m.cell_iname[prof[c]]) for u in unique(m.cell_iname[prof[c]])))) / length(prof[c]) for c in 1:K]
-nprof = length.(prof)
+ncell = [length(unique(meta.cell_iname[profiles[c]])) for c in 1:n_compounds]
+ndose = [length(unique(meta.pert_dose[profiles[c]])) for c in 1:n_compounds]
+nplate = [length(unique(meta.det_plate[profiles[c]])) for c in 1:n_compounds]
+# share of the compound's profiles in its most frequent cell line
+topcell = [maximum(values(Dict(u => count(==(u), meta.cell_iname[profiles[c]]) for u in unique(meta.cell_iname[profiles[c]])))) /
+           length(profiles[c]) for c in 1:n_compounds]
+nprof = length.(profiles)
 
-mkpath(dirname(out)); jldsave(out; names, response, nprof, consistency, nearest_cos, ncell, ndose, nplate, topcell)
+mkpath(dirname(out_path))
+jldsave(out_path; names=compound_names, response, nprof, consistency, nearest_cos, ncell, ndose, nplate, topcell)
 @printf("%d compounds; response median %.3f, consistency median %.3f (%d NaN), nearest cos median %.3f, cells median %d\n",
-        K, median(response), median(filter(isfinite, consistency)), count(isnan, consistency), median(nearest_cos), median(ncell))
+        n_compounds, median(response), median(filter(isfinite, consistency)), count(isnan, consistency), median(nearest_cos), median(ncell))

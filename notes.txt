@@ -1864,5 +1864,165 @@
     -- delta pearson, systema version, raw pearson against partial pearson
     -- init control of mlm; do we have other inits for the other tasks to compare?
     -- learning curves for sweep/final budget
-    --
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 14 2026 ###
+
+-- running:
+
+-- issues:
+    -- lvl2 transformers don't have head width tuned like mlps or lvl3 transformers
+        -- MAYBE
+    -- lvl3 pre-training leakage (saw 80% of test compounds' profiles)
+        -- MAYBE
+
+-- should be addressed:
+    -- label efficiency in transformers
+        -- MAYBE
+    -- one larger transformer at lvl2 (scratch, mlm) for scaling laws
+        -- MAYBE
+    -- instead of PCA hybrid, rtf w/ scalar rank proj in place of embedding lookup (testing diff encoders)
+        -- rank is computed from expression, so combining adds no information; it can only make that information easier to use
+        -- hybrid only changes the paper if it beats the mlp or explains why ranks cost transformers
+        -- potential candidates:
+            -- per gene standardized rank as a scalar; alr ran: made no diff on lvl2
+                -- MAYBE real run?
+            -- fixed sinusoidal rank code
+            -- both channels in each token (all embeddings?)
+    -- to see what embeddings are what helps ranks
+        -- MAYBE run gene embedding transplant
+    -- also double-check what the acc architecutre of parameter matched mlps mean
+
+-- post-hoc analyses:
+    -- knn by mechanism on frozen embeddings
+
+-- as per seb meeting:
+    -- all good as-is!
+    -- jsut slight figure updates, only things to look into are:
+        -- one long LR pre-trainign run to see if loss is jsut slowly improving and we cut off too early or no
+            -- because the method of LR seems like it would take a long time to learn
+        -- why does the teacher target average the last n layers?
+        -- need mlp probe results in addition to linear probe results in fig4
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 15 2026 ###
+
+-- running:
+
+-- issues:
+    -- lvl2 transformers don't have head width tuned like mlps or lvl3 transformers
+        -- MAYBE
+    -- lvl3 pre-training leakage (saw 80% of test compounds' profiles)
+        -- MAYBE
+    -- need to double check loss curves; 
+        -- lvl2: baselines overfit, tfs undertrained?
+            -- mlp and logreg is really bad overfitting wrt both inputs
+        -- lvl3: mlp undertrained? (more so tuned one)
+        -- probably fine, could run 600k-step lvl2 runs for etf and rtf (no-pt and mlm) tho:
+            -- just wording fixes; 
+                -- lvl2 baselines are on validation accuracy, could plot that instead of cross entropy since acc stays flat
+                -- lvl2 transformers are a bit undertrained on expression input as above
+                    -- can record that transformers still gan about 1% from 200-300k steps but like so not much tbh
+                -- lvl3 mlp looks undertrained but validation pearson is flat at the end
+            -- so stating the above should be fine
+
+-- should be addressed:
+    -- label efficiency in transformers
+        -- MAYBE
+    -- one larger transformer at lvl2 (scratch, mlm) for scaling laws
+        -- MAYBE
+    -- instead of PCA hybrid, rtf w/ scalar rank proj in place of embedding lookup (testing diff encoders)
+        -- rank is computed from expression, so combining adds no information; it can only make that information easier to use
+        -- hybrid only changes the paper if it beats the mlp or explains why ranks cost transformers
+        -- potential candidates:
+            -- per gene standardized rank as a scalar; alr ran: made no diff on lvl2
+                -- MAYBE real run?
+            -- fixed sinusoidal rank code
+            -- both channels in each token (all embeddings?)
+    -- to see what embeddings are what helps ranks
+        -- MAYBE run gene embedding transplant
+    -- also double-check what the acc architecutre of parameter matched mlps mean
+
+-- post-hoc analyses:
+    -- knn by mechanism on frozen embeddings
+
+-- as per seb meeting:
+    -- all good as-is!
+    -- jsut slight figure updates, only things to look into are:
+        -- one long LR pre-trainign run to see if loss is jsut slowly improving and we cut off too early or no
+            -- because the method of LR seems like it would take a long time to learn
+        -- why does the teacher target average the last n layers?
+        -- need mlp probe results in addition to linear probe results in fig4
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 15 2026 ###
+
+-- running:
+    -- lvl2 probes on all profiles w/ lr grid on mlp one (lda, logreg, mlp)
+        -- RUNNING; ETA ~td
+
+-- todos:
+    -- figures
+        -- learning curve plot fix (show validation accuracy? or validation pearson? whatever it was chosen off of)
+            -- DONE; alr shown
+        -- re-run MLP and lienar probes on all profiles for lvl2?
+            -- need full profiles instead of 60k?
+            -- we did a grid for mlp lvl1/lvl2 probes (4 lrs) 
+            -- RUNNING
+        -- per-target cell line (heatmap of 16x16 cell lines)
+            -- DONE; analysis needed
+        -- what is shrinkage LDA? did we do linear probe normally isntead as well to check if thats needed?
+            -- when r we using our LDA results in any of the figs?
+            -- diff is that shrinkage LDA is not trained, logreg is trained? (closed form vs not closed form)
+            -- thus we also need a logistic regresison probe!
+            -- RUNNING
+        -- supp tables of hyperparam and param counts
+            -- DONE; analysis needed
+        -- rename in lvl2 figs plate-only model and lvl3 figs plate-and-target only model
+        -- One thing worth your attention: your delta Pearson subtracts the plate mean from observed and predicted, which is the shared-reference construction Nicol’s bias is about, and his fix is splitting the controls in half. A sentence in the Methods or Discussion saying where you stand on it would be worth having, since a reviewer who knows that paper will ask.
+    -- lvl3 pre-training leakage (saw 80% of test compounds' profiles)
+        -- can check via scoring preds separately for test conditions whose ref profiles pt saw
+            -- prolly need to count overlap first
+            -- ^only ~5-11 conditions per split are fully unseen
+            -- thus that's 6-9% of conditions, which is too noisy
+        -- can just note that pre-trainign saw no pairing of reference and target and no labbels
+        -- and that the leak can only increase pre-trianing arms which still don't beat the MLP
+    -- 600k-step lvl2 runs for etf and rtf (no-pt and mlm) since still improving
+        -- MAYBE (or just wording fixes)
+    -- double-check what the acc architecutre of parameter matched mlps mean
+    -- one long LR pre-trainign run to see if loss is jsut slowly improving and we cut off too early or no
+        -- because the method of LR seems like it would take a long time to lea
+
+-- could have been addressed but deferred:
+    -- lvl2 transformers don't have head width tuned like mlps or lvl3 transformers
+        -- MAYBE
+    -- label efficiency in transformers
+        -- MAYBE
+    -- one larger transformer at lvl2 (scratch, mlm) for scaling laws
+        -- MAYBE
+    -- instead of PCA hybrid, rtf w/ scalar rank proj in place of embedding lookup (testing diff encoders)
+        -- rank is computed from expression, so combining adds no information; it can only make that information easier to use
+        -- hybrid only changes the paper if it beats the mlp or explains why ranks cost transformers
+        -- potential candidates:
+            -- per gene standardized rank as a scalar; alr ran: made no diff on lvl2
+                -- MAYBE real run?
+            -- fixed sinusoidal rank code
+            -- both channels in each token (all embeddings?)
+    -- to see what embeddings are what helps ranks
+        -- MAYBE run gene embedding transplant
+    -- post-hoc analyses:
+        -- knn by mechanism on frozen embeddings
+
+-- as per seb meeting:
+    -- all good as-is!
+    -- jsut slight figure updates, only things to look into are:
+        -- one long LR pre-trainign run to see if loss is jsut slowly improving and we cut off too early or no
+            -- because the method of LR seems like it would take a long time to learn
+        -- why does the teacher target average the last n layers?
+            -- bc drifted towards a gene-position-only target
+        -- need mlp probe results in addition to linear probe results in fig4
+            -- DONE
 

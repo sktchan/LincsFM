@@ -10,9 +10,13 @@ struct Regressor{E<:Encoder,T,P,H}
 end
 Flux.@layer Regressor
 
-Regressor(enc::Encoder, n_targets::Int, n_plates::Int; hidden_dim::Int = 128, drop_prob::Float64 = 0.1) =
-    (D = embed_dim(enc); Regressor(enc, Flux.Embedding(n_targets => D), Flux.Embedding(n_plates => D),
-                                   ft_head(3D, hidden_dim, n_genes(enc), drop_prob)))
+function Regressor(enc::Encoder, n_targets::Int, n_plates::Int; hidden_dim::Int = 128, drop_prob::Float64 = 0.1)
+    D = embed_dim(enc)
+    Regressor(
+        enc, Flux.Embedding(n_targets => D), Flux.Embedding(n_plates => D),
+        ft_head(3D, hidden_dim, n_genes(enc), drop_prob),   # input: [pooled reference; target; plate] (3D)
+    )
+end
 
 # MLP baseline: [reference input features, target embedding, plate embedding] -> genes
 struct MLPRegressor{T,P,M}

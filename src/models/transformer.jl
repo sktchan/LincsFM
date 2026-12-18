@@ -18,6 +18,7 @@ function Transf(embed_dim::Int, hidden_dim::Int; n_heads::Int, dropout_prob::Flo
     return Transf(mha, Flux.Dropout(dropout_prob), Flux.LayerNorm(embed_dim), mlp, Flux.LayerNorm(embed_dim), post)
 end
 
+# x: embed_dim (D) x tokens (L) x batch (B)
 function (tf::Transf)(x)
     D, L, B = size(x)
     if tf.post

@@ -3,7 +3,11 @@ using Pkg; Pkg.activate(joinpath(dirname(@__DIR__), "env", Sys.ARCH == :aarch64 
 using LincsFM
 cfg = LincsFM.cli_config(ARGS)
 if get(cfg, "trivial", false)
-    cfg["level"] == "lvl3" ? baseline(merge(cfg, Dict{String,Any}("model" => "ids"))) : trivial_baselines(cfg["level"]; results_dir=cfg["results_dir"])
+    if cfg["level"] == "lvl3"
+        baseline(merge(cfg, Dict{String,Any}("model" => "ids")))
+    else
+        trivial_baselines(cfg["level"]; results_dir=cfg["results_dir"])
+    end
 else
     baseline(cfg)
 end

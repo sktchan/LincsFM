@@ -5,23 +5,27 @@ using LincsFM, Statistics, Printf
 const M = LincsFM
 
 cfg = M.cli_config(ARGS)
-key = get(cfg, "split_key", "split")   # split = structure-clustered drug splits, split_random = the earlier random ones
-t = M.lvl3_task(M.load_data(cfg["data_path"]), cfg["lvl3_path"]; split_key=key)
-out = joinpath(cfg["results_dir"], "lvl3", key == "split" ? t.name : "$(t.name)_$(key)"); mkpath(out)
+split_key = get(cfg, "split_key", "split")   # split = structure-clustered drug splits, split_random = the earlier random ones
+task = M.lvl3_task(M.load_data(cfg["data_path"]), cfg["lvl3_path"]; split_key)
+out_dir = joinpath(cfg["results_dir"], "lvl3", split_key == "split" ? task.name : "$(task.name)_$(split_key)")
+mkpath(out_dir)
 rows = Any[["split", "model", "target", "n_test", "median_r", "median_r_drug", "mse", "ceiling_drug", "alpha"]]
-for s in eachindex(t.seeds)
-    b = M.lvl3_linear_baselines(t, s)
-    ceil = M.lvl3_drug_ceiling(t, s)
-    for name in ("ids", "ridge", "linear"), x in M.score_lvl3(t, b.test, b.pred[name]; base=b.base)
-        push!(rows, Any[t.seeds[s], name, x["target"], x["n"], x["median_r"], name == "ids" ? NaN : x["median_r_drug"], x["mse"],
-                        M.nanmedian(get(ceil, x["target"], [NaN])), b.alpha])
+for split_idx in eachindex(task.seeds)
+    linear_fit = M.lvl3_linear_baselines(task, split_idx)
+    ceiling = M.lvl3_drug_ceiling(task, split_idx)
+    # one row per model and scored target
+    for name in ("ids", "ridge", "linear"), res in M.score_lvl3(task, linear_fit.test, linear_fit.pred[name]; base=linear_fit.base)
+        push!(rows, Any[task.seeds[split_idx], name, res["target"], res["n"], res["median_r"],
+                        name == "ids" ? NaN : res["median_r_drug"], res["mse"],
+                        M.nanmedian(get(ceiling, res["target"], [NaN])), linear_fit.alpha])
     end
-    sm(name, k) = M.score_summary(M.score_lvl3(t, b.test, b.pred[name]; base=b.base), k)
-    @printf("split %s alpha %g | raw: ids %.3f ridge %.3f linear %.3f | drug: ridge %.3f linear %.3f ceiling %.3f\n", t.seeds[s], b.alpha,
-            sm("ids", "median_r"), sm("ridge", "median_r"), sm("linear", "median_r"), sm("ridge", "median_r_drug"),
-            sm("linear", "median_r_drug"), mean(M.nanmedian(v) for v in values(ceil)))
+    score_of(name, k) = M.score_summary(M.score_lvl3(task, linear_fit.test, linear_fit.pred[name]; base=linear_fit.base), k)
+    @printf("split %s alpha %g | raw: ids %.3f ridge %.3f linear %.3f | drug: ridge %.3f linear %.3f ceiling %.3f\n",
+            task.seeds[split_idx], linear_fit.alpha,
+            score_of("ids", "median_r"), score_of("ridge", "median_r"), score_of("linear", "median_r"),
+            score_of("ridge", "median_r_drug"), score_of("linear", "median_r_drug"), mean(M.nanmedian(v) for v in values(ceiling)))
 end
-open(joinpath(out, "baselines.tsv"), "w") do io
+open(joinpath(out_dir, "baselines.tsv"), "w") do io
     foreach(r -> println(io, join(r, '\t')), rows)
 end
-println(joinpath(out, "baselines.tsv"))
+println(joinpath(out_dir, "baselines.tsv"))

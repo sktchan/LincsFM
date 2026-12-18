@@ -12,10 +12,10 @@ function targets(::ERecon, ::Input, Xraw, xin, hide::AbstractMatrix{Bool}, ctx)
     return (idx = idx, z = Float32.(vec((Xraw .- ctx.mu_g) ./ ctx.sd_g)[idx]))
 end
 
-function pretext_loss(o::ERecon, input::Input, model, x, hide, t; teacher = nothing)
+function pretext_loss(o::ERecon, input::Input, model, x, hide, tgt; teacher = nothing)
     h = encode(model.encoder, x, hide, :value)
-    pred = vec(model.heads.reg(hidden_tokens(h, t.idx)))
-    return mean((pred .- t.z) .^ 2)
+    pred = vec(model.heads.reg(hidden_tokens(h, tgt.idx)))
+    return mean((pred .- tgt.z) .^ 2)
 end
 
 trivial_loss(::ERecon, ctx) = ctx.zero_mse   # predict-zero on the val masks

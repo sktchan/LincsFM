@@ -3,117 +3,167 @@
 const PROBE_COLS = ["drug_h2", "drug_clc_h2", "drug_meanstd", "cell_h2", "drug_all", "drug_clc_all", "cell_all", "drug_h0", "drug_h1"]
 
 # encoder to probe and its input name; random[:seed] = default arch, Random.seed!(seed), default init (as the old random:seed)
-function probe_encoder(ck::AbstractString, input_name::AbstractString, G::Int; random::Bool = false, init_seed::Int = 0)
-    if startswith(ck, "random")
-        seed = occursin(':', ck) ? parse(Int, split(ck, ':')[2]) : 0
+function probe_encoder(ckpt::AbstractString, input_name::AbstractString, num_genes::Int;
+                       random::Bool = false, init_seed::Int = 0)
+    if startswith(ckpt, "random")
+        seed = occursin(':', ckpt) ? parse(Int, split(ckpt, ':')[2]) : 0
         Random.seed!(seed)
-        enc = Encoder(parse_input(input_name); n_genes=G, embed_dim=DEFAULTS["embed_dim"], hidden_dim=DEFAULTS["hidden_dim"],
+        enc = Encoder(parse_input(input_name); n_genes=num_genes,
+                      embed_dim=DEFAULTS["embed_dim"], hidden_dim=DEFAULTS["hidden_dim"],
                       n_heads=DEFAULTS["n_heads"], n_layers=DEFAULTS["n_layers"], drop_prob=0.1)
         return enc, input_name, DEFAULTS
     end
-    enc, pcfg, _ = load_encoder(ck; random, init_seed)
-    return enc, pcfg["input"], pcfg
+    enc, pt_cfg, _ = load_encoder(ckpt; random, init_seed)
+    return enc, pt_cfg["input"], pt_cfg
 end
 
-# pooled token states of every layer and the last layer's token sd (D x n each)
+# pooled token states of every layer and the last layer's token sd (D x n_samples each)
 function pooled_states(enc::Encoder, Xin::AbstractMatrix; bs::Int = 50)
-    m = eval_device(enc); D = embed_dim(enc); n = size(Xin, 2); L = length(enc.layers.layers)
-    pools = [zeros(Float32, D, n) for _ in 0:L]; sdL = zeros(Float32, D, n)
-    for s in 1:bs:n
-        b = s:min(s + bs - 1, n)
-        hs = token_states(m, dev(Xin[:, b]))
-        for l in eachindex(hs); pools[l][:, b] .= Array(meanpool(hs[l])); end
-        sdL[:, b] .= Array(dropdims(std(hs[end], dims=2, corrected=false), dims=2))
+    model = eval_device(enc)
+    D = embed_dim(enc)
+    n_samples = size(Xin, 2)
+    n_layers = length(enc.layers.layers)
+    pools = [zeros(Float32, D, n_samples) for _ in 0:n_layers]
+    sd_last = zeros(Float32, D, n_samples)
+    for start in 1:bs:n_samples
+        cols = start:min(start + bs - 1, n_samples)
+        states = token_states(model, dev(Xin[:, cols]))
+        for l in eachindex(states)
+            pools[l][:, cols] .= Array(meanpool(states[l]))
+        end
+        sd_last[:, cols] .= Array(dropdims(std(states[end], dims=2, corrected=false), dims=2))
     end
-    return pools, sdL
+    return pools, sd_last
 end
 
 function run_probe(cfg::Dict; data::Union{Nothing,LincsData} = nothing)
     t_start = time()
-    name = string(cfg["name"]); ck = String(rstrip(string(cfg["ckpt"]), '/'))
-    ntr = get(cfg, "ntr", 60000); nva = get(cfg, "nva", 10000); bs = get(cfg, "probe_bs", 50); notes = string(get(cfg, "notes", ""))
-    is_input = ck == "input"
-    d = isnothing(data) ? load_data(cfg["data_path"]) : data
-    G = n_genes(d)
+    name = string(cfg["name"])
+    ckpt = String(rstrip(string(cfg["ckpt"]), '/'))
+    max_train = get(cfg, "ntr", 60000)
+    max_val = get(cfg, "nva", 10000)
+    batch_size = get(cfg, "probe_bs", 50)
+    notes = string(get(cfg, "notes", ""))
+    is_input = ckpt == "input"
+    lincs = isnothing(data) ? load_data(cfg["data_path"]) : data
+    num_genes = n_genes(lincs)
 
     # split exactly as finetune: level lvl2 (default) = drug split, cell line = lvl1 label of the same samples;
     # level lvl1 = cell-line split and its full test set (drug columns NaN)
-    level = string(get(cfg, "level", "lvl2")); level in ("lvl1", "lvl2") || error("probe level must be lvl1 or lvl2, got $level")
-    idx, y, names = labels(d, level)
-    sp = finetune_split(d, idx)
-    @printf("%s split: train %d val %d test %d (%d classes)\n", level, length(sp.train), length(sp.val), length(sp.test), length(names))
-    str = sort(randperm(MersenneTwister(1), length(sp.train))[1:min(ntr, length(sp.train))])
-    sva = sort(randperm(MersenneTwister(2), length(sp.val))[1:min(nva, length(sp.val))])
-    pos = vcat(sp.train[str], sp.val[sva], sp.test); cols = idx[pos]
-    ydr = level == "lvl2" ? y[pos] : Int[]; Kd = level == "lvl2" ? length(names) : 0
+    level = string(get(cfg, "level", "lvl2"))
+    level in ("lvl1", "lvl2") || error("probe level must be lvl1 or lvl2, got $level")
+    idx, y, class_names = labels(lincs, level)
+    splits = finetune_split(lincs, idx)
+    @printf("%s split: train %d val %d test %d (%d classes)\n",
+            level, length(splits.train), length(splits.val), length(splits.test), length(class_names))
+    # random subsets of train and val (fixed seeds), all of test
+    train_pick = sort(randperm(MersenneTwister(1), length(splits.train))[1:min(max_train, length(splits.train))])
+    val_pick = sort(randperm(MersenneTwister(2), length(splits.val))[1:min(max_val, length(splits.val))])
+    pos = vcat(splits.train[train_pick], splits.val[val_pick], splits.test)
+    cols = idx[pos]
+    y_drug = level == "lvl2" ? y[pos] : Int[]
+    n_drugs = level == "lvl2" ? length(class_names) : 0
     if level == "lvl2"
-        cls = d.meta.cell_iname[cols]; CL = sort(unique(cls)); cid = Dict(c => i for (i, c) in enumerate(CL)); ycl = [cid[c] for c in cls]; Kc = length(CL)
+        cell_names = lincs.meta.cell_iname[cols]
+        cell_lines = sort(unique(cell_names))
+        cell_id = Dict(c => i for (i, c) in enumerate(cell_lines))
+        y_cell = [cell_id[c] for c in cell_names]
+        n_cell_lines = length(cell_lines)
     else
-        CL = names; ycl = y[pos]; Kc = length(names)
+        cell_lines = class_names
+        y_cell = y[pos]
+        n_cell_lines = length(class_names)
     end
-    n1, n2, n3 = length(str), length(sva), length(sp.test)
-    TR, VA, TE = 1:n1, n1+1:n1+n2, n1+n2+1:n1+n2+n3
-    @printf("probe sizes: train %d val %d test %d | drugs %d cell lines %d\n", n1, n2, n3, Kd, Kc)
+    n_train, n_val, n_test = length(train_pick), length(val_pick), length(splits.test)
+    # columns of the probe matrices: train, then val, then test
+    train_cols, val_cols, test_cols = 1:n_train, n_train+1:n_train+n_val, n_train+n_val+1:n_train+n_val+n_test
+    @printf("probe sizes: train %d val %d test %d | drugs %d cell lines %d\n", n_train, n_val, n_test, n_drugs, n_cell_lines)
 
-    gpu = "cpu"; t_fwd = 0.0
+    gpu = "cpu"
+    t_fwd = 0.0
     if is_input
         input = string(cfg["input"])
         F = if input == "etf"
-            Xt = d.X[:, idx[sp.train]]
-            zmu = vec(mean(Xt, dims=2)); zsd = vec(std(Xt, dims=2)); zsd[zsd .< 1f-6] .= 1f0; Xt = nothing
-            (d.X[:, cols] .- zmu) ./ zsd
+            X_train = lincs.X[:, idx[splits.train]]
+            gene_mu = vec(mean(X_train, dims=2))
+            gene_sd = vec(std(X_train, dims=2))
+            gene_sd[gene_sd .< 1f-6] .= 1f0
+            X_train = nothing
+            (lincs.X[:, cols] .- gene_mu) ./ gene_sd
         elseif input == "rtf"
-            rank_features(gene_ranks(d.X[:, cols], d.medians), d.X[:, cols])
+            rank_features(gene_ranks(lincs.X[:, cols], lincs.medians), lincs.X[:, cols])
         elseif input == "raw"
-            d.X[:, cols]
+            lincs.X[:, cols]
         else
             error("input reference must be etf (z), rtf (rank) or raw, got $input")
         end
-        P = pca_project(F, TR, 256)
-        pools = [P, P, P]; sdL = nothing
+        F_pca = pca_project(F, train_cols, 256)
+        pools = [F_pca, F_pca, F_pca]
+        sd_last = nothing
         println("input reference ($input): $(size(F, 1)) dims; h2 columns = PCA256 fit on probe train, *_all columns = all dims")
     else
-        enc, input, pcfg = probe_encoder(ck, string(get(cfg, "input", "")), G; random=get(cfg, "random", false), init_seed=get(cfg, "init_seed", 0))
-        Xin = model_input(parse_input(input), d.X[:, cols], d, pcfg)
-        t0 = time()
-        pools, sdL = pooled_states(enc, Xin; bs)
-        t_fwd = time() - t0; gpu = gpu_name()
-        @printf("forward %.0f s (%.2f ms/sample) on %s\n", t_fwd, 1000 * t_fwd / size(Xin, 2), gpu); flush(stdout)
+        enc, input, pt_cfg = probe_encoder(ckpt, string(get(cfg, "input", "")), num_genes;
+                                           random=get(cfg, "random", false), init_seed=get(cfg, "init_seed", 0))
+        Xin = model_input(parse_input(input), lincs.X[:, cols], lincs, pt_cfg)
+        fwd_start = time()
+        pools, sd_last = pooled_states(enc, Xin; bs=batch_size)
+        t_fwd = time() - fwd_start
+        gpu = gpu_name()
+        @printf("forward %.0f s (%.2f ms/sample) on %s\n", t_fwd, 1000 * t_fwd / size(Xin, 2), gpu)
+        flush(stdout)
         Xin = nothing
-        em = joinpath(cfg["results_dir"], "probe_emb"); mkpath(em)
-        jldsave(joinpath(em, "$name.jld2"); pools, std_last=sdL, ydrug=ydr, ycell=ycl, cell_lines=CL, sample_idx=cols, ntr=n1, nva=n2, nte=n3, ckpt=ck, input)
+        emb_dir = joinpath(cfg["results_dir"], "probe_emb")
+        mkpath(emb_dir)
+        jldsave(joinpath(emb_dir, "$name.jld2");
+                pools, std_last=sd_last, ydrug=y_drug, ycell=y_cell, cell_lines, sample_idx=cols,
+                ntr=n_train, nva=n_val, nte=n_test, ckpt, input)
     end
-    d = nothing; GC.gc()
+    lincs = nothing
+    GC.gc()
 
-    # readouts
-    t1 = time()
-    rd(F, yy, K) = lda_readout(F, yy, K, TR, VA, TE)
-    function clc(F)
-        Z = lda_zprep(F, TR); Mc, _ = lda_group_means(Z[:, TR], ycl[TR], Kc); R = Z .- Mc[:, ycl]
-        s = std(R[:, TR], dims=2); s[s .< 1e-12] .= 1; R ./= s
-        return shrink_lda(R[:, TR], ydr[TR], R[:, VA], ydr[VA], R[:, TE], ydr[TE], Kd)
+    # readouts, each (val acc, test acc, alpha, test predictions)
+    lda_start = time()
+    readout(F, y_class, n_classes) = lda_readout(F, y_class, n_classes, train_cols, val_cols, test_cols)
+    # drug readout after removing each cell line's mean (fit on train) and scaling to unit sd
+    function centred_drug(F)
+        Z = lda_zprep(F, train_cols)
+        cell_means, _ = lda_group_means(Z[:, train_cols], y_cell[train_cols], n_cell_lines)
+        R = Z .- cell_means[:, y_cell]
+        resid_sd = std(R[:, train_cols], dims=2)
+        resid_sd[resid_sd .< 1e-12] .= 1
+        R ./= resid_sd
+        return shrink_lda(R[:, train_cols], y_drug[train_cols], R[:, val_cols], y_drug[val_cols],
+                          R[:, test_cols], y_drug[test_cols], n_drugs)
     end
-    NA = (NaN, NaN, NaN, Int[])
-    drd(F) = level == "lvl2" ? rd(F, ydr, Kd) : NA          # drug readouts only on the drug split
-    clcd(F) = level == "lvl2" ? clc(F) : NA
-    hL = pools[end]
-    r = if is_input
-        Dict("drug_h2" => drd(hL), "drug_clc_h2" => clcd(hL), "drug_meanstd" => NA, "cell_h2" => rd(hL, ycl, Kc),
-             "drug_all" => drd(F), "drug_clc_all" => clcd(F), "cell_all" => rd(F, ycl, Kc), "drug_h0" => NA, "drug_h1" => NA)
+    no_readout = (NaN, NaN, NaN, Int[])
+    drug_readout(F) = level == "lvl2" ? readout(F, y_drug, n_drugs) : no_readout   # drug readouts only on the drug split
+    centred_readout(F) = level == "lvl2" ? centred_drug(F) : no_readout
+    h_last = pools[end]
+    results = if is_input
+        Dict("drug_h2" => drug_readout(h_last), "drug_clc_h2" => centred_readout(h_last), "drug_meanstd" => no_readout,
+             "cell_h2" => readout(h_last, y_cell, n_cell_lines),
+             "drug_all" => drug_readout(F), "drug_clc_all" => centred_readout(F), "cell_all" => readout(F, y_cell, n_cell_lines),
+             "drug_h0" => no_readout, "drug_h1" => no_readout)
     else
-        ALL = vcat(pools..., sdL)
-        Dict("drug_h2" => drd(hL), "drug_clc_h2" => clcd(hL), "drug_meanstd" => drd(vcat(hL, sdL)),
-             "cell_h2" => rd(hL, ycl, Kc), "drug_all" => drd(ALL), "drug_clc_all" => clcd(ALL), "cell_all" => rd(ALL, ycl, Kc),
-             "drug_h0" => drd(pools[1]), "drug_h1" => drd(pools[2]))
+        all_states = vcat(pools..., sd_last)
+        Dict("drug_h2" => drug_readout(h_last), "drug_clc_h2" => centred_readout(h_last),
+             "drug_meanstd" => drug_readout(vcat(h_last, sd_last)), "cell_h2" => readout(h_last, y_cell, n_cell_lines),
+             "drug_all" => drug_readout(all_states), "drug_clc_all" => centred_readout(all_states),
+             "cell_all" => readout(all_states, y_cell, n_cell_lines),
+             "drug_h0" => drug_readout(pools[1]), "drug_h1" => drug_readout(pools[2]))
     end
-    t_lda = time() - t1
-    println(name, " ($level) | ", join([@sprintf("%s %.3f (val %.3f)", c, r[c][2], r[c][1]) for c in PROBE_COLS], " | "))
+    t_lda = time() - lda_start
+    println(name, " ($level) | ",
+            join([@sprintf("%s %.3f (val %.3f)", c, results[c][2], results[c][1]) for c in PROBE_COLS], " | "))
 
-    ks = vcat([:name, :input, :ckpt], Symbol.(PROBE_COLS .* "_test"), [:ntr, :nva, :nte, :val_accs, :gpu, :fwd_s, :lda_s, :total_s, :notes])
-    vs = vcat(Any[name, is_input ? "input_" * input : input, ck], Any[r[c][2] for c in PROBE_COLS], Any[n1, n2, n3],
-              Any[join([@sprintf("%.4f", r[c][1]) for c in PROBE_COLS], "/"), replace(gpu, ' ' => '_'),
-                  round(Int, t_fwd), round(Int, t_lda), round(Int, time() - t_start), isempty(notes) ? "-" : notes])
-    row = NamedTuple{Tuple(ks)}(Tuple(vs))
+    col_names = vcat([:name, :input, :ckpt], Symbol.(PROBE_COLS .* "_test"),
+                     [:ntr, :nva, :nte, :val_accs, :gpu, :fwd_s, :lda_s, :total_s, :notes])
+    col_values = vcat(Any[name, is_input ? "input_" * input : input, ckpt],
+                      Any[results[c][2] for c in PROBE_COLS],
+                      Any[n_train, n_val, n_test],
+                      Any[join([@sprintf("%.4f", results[c][1]) for c in PROBE_COLS], "/"), replace(gpu, ' ' => '_'),
+                          round(Int, t_fwd), round(Int, t_lda), round(Int, time() - t_start), isempty(notes) ? "-" : notes])
+    row = NamedTuple{Tuple(col_names)}(Tuple(col_values))
     append_row(joinpath(cfg["results_dir"], "probe.tsv"), row)
     println("appended to ", joinpath(cfg["results_dir"], "probe.tsv"))
     return row

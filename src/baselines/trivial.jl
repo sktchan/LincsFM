@@ -2,35 +2,41 @@
 
 # most frequent value, ties -> smallest class id
 function _majority(v::AbstractVector{<:Integer})
-    cnt = countmap(v)
-    return minimum(c for (c, k) in cnt if k == maximum(values(cnt)))
+    freq = countmap(v)
+    return minimum(c for (c, n) in freq if n == maximum(values(freq)))
 end
 
 # per-key majority train class, unseen keys -> global train majority; returns accuracy and fraction of test keys seen in train
-function key_majority(ytr, ktr, yte, kte)
-    g = _majority(ytr)
-    groups = Dict{eltype(ktr),Vector{Int}}()
-    for (y, k) in zip(ytr, ktr); push!(get!(groups, k, Int[]), y); end
+function key_majority(y_train, keys_train, y_test, keys_test)
+    overall = _majority(y_train)
+    groups = Dict{eltype(keys_train),Vector{Int}}()
+    for (y, k) in zip(y_train, keys_train)
+        push!(get!(groups, k, Int[]), y)
+    end
     best = Dict(k => _majority(v) for (k, v) in groups)
-    pred = [get(best, k, g) for k in kte]
-    return mean(pred .== yte), mean(haskey(best, k) for k in kte)
+    pred = [get(best, k, overall) for k in keys_test]
+    return mean(pred .== y_test), mean(haskey(best, k) for k in keys_test)
 end
 
 function trivial_baselines(level::AbstractString = "lvl2"; data::Union{Nothing,LincsData} = nothing,
                            results_dir::AbstractString = joinpath(PKG_DIR, "results"))
-    d = isnothing(data) ? load_data() : data
-    idx, y, names = labels(d, level)
-    sp = finetune_split(d, idx)
-    m = d.meta
-    plate = m.det_plate[idx]; cell = m.cell_iname[idx]; pd = collect(zip(m.det_plate[idx], m.pert_dose[idx]))
-    ytr, yte = y[sp.train], y[sp.test]
-    C = length(names); n = length(yte)
+    lincs = isnothing(data) ? load_data() : data
+    idx, y, class_names = labels(lincs, level)
+    splits = finetune_split(lincs, idx)
+    meta = lincs.meta
+    plate = meta.det_plate[idx]
+    cell = meta.cell_iname[idx]
+    plate_dose = collect(zip(meta.det_plate[idx], meta.pert_dose[idx]))
+    y_train, y_test = y[splits.train], y[splits.test]
+    n_classes = length(class_names)
+    n_test = length(y_test)
     rows = NamedTuple[]
-    add(b, acc, seen) = push!(rows, (level = level, baseline = b, n_classes = C, n_train = length(ytr), n_test = n, acc = acc, test_key_in_train = seen))
-    add("chance", 1 / C, NaN)
-    add("majority", mean(yte .== _majority(ytr)), NaN)
-    for (b, k) in (("plate_majority", plate), ("cell_majority", cell), ("plate_dose_majority", pd))
-        add(b, key_majority(ytr, k[sp.train], yte, k[sp.test])...)
+    add(kind, acc, seen) = push!(rows, (level = level, baseline = kind, n_classes = n_classes, n_train = length(y_train),
+                                        n_test = n_test, acc = acc, test_key_in_train = seen))
+    add("chance", 1 / n_classes, NaN)
+    add("majority", mean(y_test .== _majority(y_train)), NaN)
+    for (kind, k) in (("plate_majority", plate), ("cell_majority", cell), ("plate_dose_majority", plate_dose))
+        add(kind, key_majority(y_train, k[splits.train], y_test, k[splits.test])...)
     end
     path = joinpath(results_dir, "trivial.tsv")
     foreach(r -> append_row(path, r), rows)

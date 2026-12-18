@@ -3,37 +3,58 @@ using Pkg; Pkg.activate(joinpath(dirname(@__DIR__), "env", Sys.ARCH == :aarch64 
 using LincsFM, JLD2, Statistics, Printf
 const M = LincsFM
 
-out = get(Dict(split(a, "="; limit=2) for a in ARGS), "out", joinpath(M.PKG_DIR, "results", "figures", "rank_stats.jld2"))
-d = M.load_data(); G = M.n_genes(d); sp = M.pretrain_split(d)
+out_path = get(Dict(split(a, "="; limit=2) for a in ARGS), "out", joinpath(M.PKG_DIR, "results", "figures", "rank_stats.jld2"))
+lincs = M.load_data()
+num_genes = M.n_genes(lincs)
+splits = M.pretrain_split(lincs)
 
-# counts[g, r] = train profiles with gene g at rank r
-C = zeros(Int, G, G)
-for c in Iterators.partition(sp.train, 4096)
-    R = M.gene_ranks(view(d.X, :, c), d.medians)
-    for j in axes(R, 2), g in 1:G; C[g, R[g, j]] += 1; end
+# rank_counts[g, r] = train profiles with gene g at rank r
+rank_counts = zeros(Int, num_genes, num_genes)
+for cols in Iterators.partition(splits.train, 4096)
+    ranks = M.gene_ranks(view(lincs.X, :, cols), lincs.medians)
+    for j in axes(ranks, 2), g in 1:num_genes
+        rank_counts[g, ranks[g, j]] += 1
+    end
 end
-ent(p) = (p = p[p .> 0] ./ sum(p); -sum(p .* log2.(p)))
-H_rank = [ent(view(C, :, r)) for r in 1:G]       # which gene sits at rank r
-H_gene = [ent(view(C, g, :)) for g in 1:G]       # which rank gene g takes
+# entropy in bits of a count vector
+function entropy_bits(p)
+    p = p[p .> 0] ./ sum(p)
+    -sum(p .* log2.(p))
+end
+H_rank = [entropy_bits(view(rank_counts, :, r)) for r in 1:num_genes]       # which gene sits at rank r
+H_gene = [entropy_bits(view(rank_counts, g, :)) for g in 1:num_genes]       # which rank gene g takes
 
 # lookups on the pretraining val samples (all tokens): RTF task = gene given rank, ETF task = rank given gene; top-k by train frequency
-val = sp.val[1:min(5000, length(sp.val))]; Rv = M.gene_ranks(d.X[:, val], d.medians)
+val_samples = splits.val[1:min(5000, length(splits.val))]
+ranks_val = M.gene_ranks(lincs.X[:, val_samples], lincs.medians)
 ks = (1, 5, 10)
-pos_gene = [invperm(sortperm(view(C, :, r); rev=true)) for r in 1:G]   # position of each gene in rank r's frequency order
-pos_rank = [invperm(sortperm(view(C, g, :); rev=true)) for g in 1:G]   # position of each rank in gene g's frequency order
-rtf_hit = zeros(G, 3); etf_hit = zeros(G, 3); etf_within = zeros(G, 3); ce_rtf = 0.0; ce_etf = 0.0
-Pr = (C .+ 0.5) ./ sum(C .+ 0.5; dims=1); Pg = (C .+ 0.5) ./ sum(C .+ 0.5; dims=2)
-modal_rank = [argmax(view(C, g, :)) for g in 1:G]
-for j in axes(Rv, 2), g in 1:G
-    r = Rv[g, j]
+pos_gene = [invperm(sortperm(view(rank_counts, :, r); rev=true)) for r in 1:num_genes]   # position of each gene in rank r's frequency order
+pos_rank = [invperm(sortperm(view(rank_counts, g, :); rev=true)) for g in 1:num_genes]   # position of each rank in gene g's frequency order
+rtf_hit = zeros(num_genes, 3)
+etf_hit = zeros(num_genes, 3)
+etf_within = zeros(num_genes, 3)
+ce_rtf = 0.0
+ce_etf = 0.0
+# add-0.5 smoothed train frequencies: P(gene | rank) (columns sum to 1) and P(rank | gene) (rows sum to 1)
+p_gene_at_rank = (rank_counts .+ 0.5) ./ sum(rank_counts .+ 0.5; dims=1)
+p_rank_of_gene = (rank_counts .+ 0.5) ./ sum(rank_counts .+ 0.5; dims=2)
+modal_rank = [argmax(view(rank_counts, g, :)) for g in 1:num_genes]
+for j in axes(ranks_val, 2), g in 1:num_genes
+    r = ranks_val[g, j]
     for (i, k) in enumerate(ks)
-        rtf_hit[r, i] += pos_gene[r][g] <= k; etf_hit[g, i] += pos_rank[g][r] <= k; etf_within[g, i] += abs(modal_rank[g] - r) <= k
+        rtf_hit[r, i] += pos_gene[r][g] <= k
+        etf_hit[g, i] += pos_rank[g][r] <= k
+        etf_within[g, i] += abs(modal_rank[g] - r) <= k
     end
-    global ce_rtf -= log(Pr[g, r]); global ce_etf -= log(Pg[g, r])
+    global ce_rtf -= log(p_gene_at_rank[g, r])
+    global ce_etf -= log(p_rank_of_gene[g, r])
 end
-n = length(val)
-jldsave(out; H_rank, H_gene, ks=collect(ks), rtf_lookup_by_rank=rtf_hit ./ n, etf_lookup_by_gene=etf_hit ./ n, etf_within_by_gene=etf_within ./ n,
-        rtf_lookup=vec(sum(rtf_hit; dims=1)) ./ (n * G), etf_lookup=vec(sum(etf_hit; dims=1)) ./ (n * G), etf_within=vec(sum(etf_within; dims=1)) ./ (n * G),
-        ce_rtf=ce_rtf / (n * G), ce_etf=ce_etf / (n * G), n_val=n, n_train=length(sp.train))
+n_val = length(val_samples)
+jldsave(out_path; H_rank, H_gene, ks=collect(ks),
+        rtf_lookup_by_rank=rtf_hit ./ n_val, etf_lookup_by_gene=etf_hit ./ n_val, etf_within_by_gene=etf_within ./ n_val,
+        rtf_lookup=vec(sum(rtf_hit; dims=1)) ./ (n_val * num_genes), etf_lookup=vec(sum(etf_hit; dims=1)) ./ (n_val * num_genes),
+        etf_within=vec(sum(etf_within; dims=1)) ./ (n_val * num_genes),
+        ce_rtf=ce_rtf / (n_val * num_genes), ce_etf=ce_etf / (n_val * num_genes), n_val, n_train=length(splits.train))
 @printf("entropy per rank %.2f-%.2f bits (max %.2f); lookup top1/5/10 RTF %.4f %.4f %.4f (CE %.3f), ETF %.4f %.4f %.4f (CE %.3f)\n",
-        extrema(H_rank)..., log2(G), (vec(sum(rtf_hit; dims=1)) ./ (n * G))..., ce_rtf / (n * G), (vec(sum(etf_hit; dims=1)) ./ (n * G))..., ce_etf / (n * G))
+        extrema(H_rank)..., log2(num_genes), (vec(sum(rtf_hit; dims=1)) ./ (n_val * num_genes))..., ce_rtf / (n_val * num_genes),
+        (vec(sum(etf_hit; dims=1)) ./ (n_val * num_genes))..., ce_etf / (n_val * num_genes))
