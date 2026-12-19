@@ -2026,3 +2026,56 @@
         -- need mlp probe results in addition to linear probe results in fig4
             -- DONE
 
+-----------------------------------------------------------------------------------------------------------
+
+### dec 18 2026 ###
+
+-- running:
+    -- bootstrapping for figs 2,3,4 for CI in lvl3 (curr. is outdated)
+
+-- figures:
+    -- re-run MLP and lienar probes on all profiles for lvl2
+        -- FIXED; in figs rn
+    -- per-target cell line (heatmap of 16x16 cell lines)
+        -- REVIEW; formatting
+    -- supp tables of hyperparam and param counts
+        -- REVIEW; formatting
+    -- fig1: should the distances instead be median not z...? 
+        -- or acc its prolly fine right since z corresponds to expression not ranks
+        
+
+-- CHECK:
+    -- delta Pearson subtracts the plate mean from observed and predicted
+        -- which is the shared-reference construction Nicol’s bias is about, and his fix is splitting the controls in half
+    -- double-check what the acc architecutre of parameter matched mlps mean
+    -- 600k-step lvl2 runs for etf and rtf (no-pt and mlm) since still improving
+        -- MAYBE (or just wording fixes)
+    -- one long LR pre-trainign run to see if loss is jsut slowly improving and we cut off too early or no
+        -- because the method of LR seems like it would take a long time to lea
+
+-- to be addressed in writing:
+    -- lvl3 pre-training leakage (saw 80% of test compounds' profiles)
+        -- can check via scoring preds separately for test conditions whose ref profiles pt saw
+            -- prolly need to count overlap first
+            -- ^only ~5-11 conditions per split are fully unseen
+            -- thus that's 6-9% of conditions, which is too noisy
+        -- can just note that pre-trainign saw no pairing of reference and target and no labbels
+        -- and that the leak can only increase pre-trianing arms which still don't beat the MLP
+    -- why does the teacher target average the last n layers?
+        -- bc drifted towards a gene-position-only target
+
+-- could have been addressed but deferred:
+    -- lvl2 transformers don't have head width tuned like mlps or lvl3 transformers
+    -- label efficiency in transformers
+    -- one larger transformer at lvl2 (scratch, mlm) for scaling laws
+    -- instead of PCA hybrid, rtf w/ scalar rank proj in place of embedding lookup (testing diff encoders)
+        -- rank is computed from expression, so combining adds no information; it can only make that information easier to use
+        -- hybrid only changes the paper if it beats the mlp or explains why ranks cost transformers
+        -- potential candidates:
+            -- per gene standardized rank as a scalar; alr ran: made no diff on lvl2
+                -- MAYBE real run?
+            -- fixed sinusoidal rank code
+            -- both channels in each token (all embeddings?)
+    -- to see what embeddings are what helps ranks
+    -- post-hoc analyses:
+        -- knn by mechanism on frozen embeddings
