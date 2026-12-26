@@ -2079,3 +2079,23 @@
     -- to see what embeddings are what helps ranks
     -- post-hoc analyses:
         -- knn by mechanism on frozen embeddings
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 26 2026 ###
+
+-- running:
+    -- rank-as-a-# on lvl3 (no-pt tf)
+
+-- notes:
+    -- currently trying to identify if the rank transformer is worse bc of ranks themselves, or bc of how ranks enter the model?
+    -- smoothing analysis:
+        -- take trained rtf, replace each rank's vector with the average of the vectors of its 21 neighbouring ranks, and score again
+        -- this raised performance in all 5 splits on unseen compounds
+        -- this says that the individual rank vectors had fitted details of the training compounds that did not carry over to new ones; averaging helps on unseen and hurts on seen
+    -- rank-as-a-#:
+        -- retrain transformer that recieves the same ranks, but as a number through the shared projection
+        -- similar to how the etf receives expression, but using the same input as the rmlp
+        -- most of the reduction in performance comes from the per-rank table (rtf input) rather than the ranking itself
+        -- only ran on no-pt lvl3; likely don't need to run on pre-trained versions
+        -- bc this is probably comparable to just the no-pt tf anyways
