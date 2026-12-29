@@ -2099,3 +2099,16 @@
         -- most of the reduction in performance comes from the per-rank table (rtf input) rather than the ranking itself
         -- only ran on no-pt lvl3; likely don't need to run on pre-trained versions
         -- bc this is probably comparable to just the no-pt tf anyways
+
+-----------------------------------------------------------------------------------------------------------
+
+### dec 29 2026 ###
+
+-- notes:
+    -- rank as a number ran on etf hyperparams and rtf hyperparams
+        -- on lvl2, rnum on rtf > regular etf
+        -- on lvl3, rnum on rtf > regular rtf but not > etf
+    -- this suggests that the reduction in rank performance comes from giving each rank its own vector (rank table)
+    -- this can be tested w its own sweep etc in tahoe for proper evals; here it is just using the other hyperparams
+    -- solely to demonstrate the removal of reduction w/ ranks
+    -- ntoe that rnum > mlp on lvl2
